@@ -2949,8 +2949,10 @@ tTestUnit(ImageSVG)
 }
 
 
-// Helper for tImageDDS unit tests.
-void DDSLoadDecodeSave(const tString& ddsfile, uint32 loadFlags = 0, bool saveAllMips = false)
+namespace { namespace ImageDDSHelper {
+
+
+void LoadDecodeSave(const tString& ddsfile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	tString basename = tSystem::tGetFileBaseName(ddsfile);
 	tString savename = basename + "_";
@@ -2990,6 +2992,7 @@ void DDSLoadDecodeSave(const tString& ddsfile, uint32 loadFlags = 0, bool saveAl
 
 	tList<tImage::tLayer> layers;
 	dds.StealLayers(layers);
+	tString saveName;
 
 	tRequire(!(loadFlags & tImageDDS::LoadFlag_Decode) || (ddsformat == tPixelFormat::R8G8B8A8));
 	if (ddsformat != tPixelFormat::R8G8B8A8)
@@ -3005,8 +3008,9 @@ void DDSLoadDecodeSave(const tString& ddsfile, uint32 loadFlags = 0, bool saveAl
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
 				tString mipName;
-				tsPrintf(mipName, "Written_%s_Mip%02d.tga", savename.Chr(), mipNum);
-				tga.Save(mipName);
+				tsPrintf(mipName, "ω%s_Mip%02d.tga", savename.Chr(), mipNum);
+				SetSaveName(mipName);
+				tga.Save(saveName);
 			}
 		}
 		else
@@ -3014,12 +3018,19 @@ void DDSLoadDecodeSave(const tString& ddsfile, uint32 loadFlags = 0, bool saveAl
 			if (tLayer* layer = layers.First())
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
-				tga.Save("Written_" + savename + ".tga");
+				SetSaveName("ω" + savename + ".tga");
+				tga.Save(saveName);
 			}
 		}
 	}
 	tPrintf("\n");
 }
+
+
+#define DDSLoadDecodeSave(ddsFile, ...) ImageDDSHelper::LoadDecodeSave(ddsFile, unitNameLocal, __VA_ARGS__)
+
+
+} }
 
 
 tTestUnit(ImageDDS)
@@ -3036,6 +3047,7 @@ tTestUnit(ImageDDS)
 	tPrintf("G = Explicit Gamma or sRGB Compression. g = auto\n");
 	tPrintf("R = Reverse Row Order\n");
 	tPrintf("S = Spread Luminance\n");
+	using namespace ImageDDSHelper;
 
 	//
 	// Block Compressed Formats.
