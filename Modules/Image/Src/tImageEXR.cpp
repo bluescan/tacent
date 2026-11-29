@@ -291,7 +291,7 @@ bool tImageEXR::Decode(const uint8 *buffer, int numBytes, const LoadParams& load
 		//    display's maximum intensity. (84.65 if the screen's gamma is 2.2)
 		// 7) Clamp the values to [0, 255].
 		//
-		// Texview has 0,0 at bottom-left. Rows start from bottom.
+		// Note that 0,0 is at bottom-left. Rows start from bottom.
 		int p = 0;
 		for (int yi = height-1; yi >= 0; yi--)
 		{
@@ -304,7 +304,7 @@ bool tImageEXR::Decode(const uint8 *buffer, int numBytes, const LoadParams& load
 					EXR::Dither( redGamma(rawPixel.r), xi, yi ),
 					EXR::Dither( grnGamma(rawPixel.g), xi, yi ),
 					EXR::Dither( bluGamma(rawPixel.b), xi, yi ),
-					uint8( tMath::tClamp( tMath::tFloatToInt(float(rawPixel.a)*255.0f), 0, 0xFF ) )
+					uint8( tMath::tClamp( tMath::tRoundToInt(float(rawPixel.a)*255.0f), 0, 0xFF ) )
 				);
 			}
 		}

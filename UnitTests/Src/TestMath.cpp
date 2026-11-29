@@ -113,6 +113,67 @@ tTestUnit(Fundamentals)
 	tPrintf("tRound(-1.5f) : %f\n", tRound(-1.5f));
 	tRequire(tRound(-1.5f) == -1.0f);
 
+	// Test tRoundToInt -- half away from zero, for both signs (float and double overloads).
+	tPrintf("tRoundToInt(0.5f) : %d\n", tRoundToInt(0.5f));
+	tRequire(tRoundToInt(0.5f) == 1);
+	
+	tPrintf("tRoundToInt(0.7f) : %d\n", tRoundToInt(0.7f));
+	tRequire(tRoundToInt(0.7f) == 1);
+	
+	tPrintf("tRoundToInt(1.2f) : %d\n", tRoundToInt(1.2f));
+	tRequire(tRoundToInt(1.2f) == 1);
+	
+	tPrintf("tRoundToInt(2.5f) : %d\n", tRoundToInt(2.5f));
+	tRequire(tRoundToInt(2.5f) == 3);
+	
+	tPrintf("tRoundToInt(2.9f) : %d\n", tRoundToInt(2.9f));
+	tRequire(tRoundToInt(2.9f) == 3);
+	
+	tPrintf("tRoundToInt(3.0f) : %d\n", tRoundToInt(3.0f));
+	tRequire(tRoundToInt(3.0f) == 3);
+	
+	tPrintf("tRoundToInt(-0.5f) : %d\n", tRoundToInt(-0.5f));
+	tRequire(tRoundToInt(-0.5f) == -1);
+	
+	tPrintf("tRoundToInt(-0.7f) : %d\n", tRoundToInt(-0.7f));
+	tRequire(tRoundToInt(-0.7f) == -1);
+	
+	tPrintf("tRoundToInt(-1.2f) : %d\n", tRoundToInt(-1.2f));
+	tRequire(tRoundToInt(-1.2f) == -1);
+	
+	tPrintf("tRoundToInt(-2.5f) : %d\n", tRoundToInt(-2.5f));
+	tRequire(tRoundToInt(-2.5f) == -3);
+	
+	tPrintf("tRoundToInt(-3.0f) : %d\n", tRoundToInt(-3.0f));
+	tRequire(tRoundToInt(-3.0f) == -3);
+	
+	tPrintf("tRoundToInt(0.25f) : %d\n", tRoundToInt(0.25f));
+	tRequire(tRoundToInt(0.25f) == 0);
+	
+	tPrintf("tRoundToInt(-0.25f) : %d\n", tRoundToInt(-0.25f));
+	tRequire(tRoundToInt(-0.25f) == 0);
+	
+	tPrintf("tRoundToInt(0.0) : %d\n", tRoundToInt(0.0));
+	tRequire(tRoundToInt(0.0) == 0);
+	
+	tPrintf("tRoundToInt(2.5) : %d\n", tRoundToInt(2.5));
+	tRequire(tRoundToInt(2.5) == 3);
+	
+	tPrintf("tRoundToInt(-2.5) : %d\n", tRoundToInt(-2.5));
+	tRequire(tRoundToInt(-2.5) == -3);
+	
+	tPrintf("tRoundToInt(0.7) : %d\n", tRoundToInt(0.7));
+	tRequire(tRoundToInt(0.7) == 1);
+	
+	tPrintf("tRoundToInt(-0.7) : %d\n", tRoundToInt(-0.7));
+	tRequire(tRoundToInt(-0.7) == -1);
+	
+	tPrintf("tRoundToInt(2.7) : %d\n", tRoundToInt(2.7));
+	tRequire(tRoundToInt(2.7) == 3);
+	
+	tPrintf("tRoundToInt(-2.7) : %d\n", tRoundToInt(-2.7));
+	tRequire(tRoundToInt(-2.7) == -3);
+
 	// I know of these plats int is 32 bits.
 	#if defined(PLATFORM_WINDOWS) || defined(PLATFORM_LINUX)
 	tRequire(iMin == i32Min);

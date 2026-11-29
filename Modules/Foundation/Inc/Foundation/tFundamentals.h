@@ -3,7 +3,7 @@
 // Core math functions needed by the rest or of the module as well as for external use. Functions include trigonometric
 // functions, intervals, angle manipulation, power functions, and other analytic functions.
 //
-// Copyright (c) 2004, 2017, 2019, 2020, 2022, 2023, 2025 Tristan Grimmer.
+// Copyright (c) 2004, 2017, 2019, 2020, 2022, 2023, 2025, 2026 Tristan Grimmer.
 // Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
 // granted, provided that the above copyright notice and this permission notice appear in all copies.
 //
@@ -119,10 +119,6 @@ inline int tGreatestCommonDivisor(int a, int b)																			{ return tGCD(
 int tLCM(int a, int b);
 inline int tLeastCommonMultiple(int a, int b)																			{ return tLCM(a, b); }
 
-// Use this instead of casting to int. The only difference is it rounds instead of truncating and is way faster -- The
-// FPU stays in rounding mode so pipeline not flushed.
-inline int tFloatToInt(float val)																						{ return int(val + 0.5f); }
-
 // tCeiling and tFloor both need to change the FPU from round mode to truncate. Could have performance hit.
 inline float   tCeiling(float v)																						{ return ceilf(v); }
 inline double  tCeiling(double v)																						{ return ceil(v); }
@@ -132,6 +128,12 @@ inline float   tFloor(float v)																							{ return floorf(v); }
 inline double  tFloor(double v)																							{ return floor(v); }
 inline float&  tiFloor(float& v)																						{ v = floorf(v); return v; }
 inline double& tiFloor(double& v)																						{ v = floor(v); return v; }
+
+// Consider using these instead of casting to int. The difference is it rounds instead of truncating and is faster --
+// roundf/round map to roundss/roundsd which round half-away-from-zero independent of the MXCSR rounding mode. The
+// result is an exact integer so the int conversion is exact -- FPU mode never consulted, pipeline not flushed.
+inline int tRoundToInt(float v)																							{ return int(roundf(v)); }
+inline int tRoundToInt(double v)																						{ return int(round(v)); }
 
 // The 'nearest' round variants let you round to the nearest [value]. For example, tRound(5.17f, 0.2f) = 5.2f
 inline float tRound(float v)																							{ return floorf(v + 0.5f); }

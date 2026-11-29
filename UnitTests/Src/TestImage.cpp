@@ -2139,52 +2139,271 @@ tTestUnit(ImagePNG)
 }
 
 
-tTestUnit(ImageHEIC)
+namespace { namespace DihedralHelper {
+
+
+// Pixel-level verification of the HEIF lossless orientation transforms.
+//
+// The dimension-only check in the ImageHEIC test above CANNOT distinguish Rotate90CW from Rotate90ACW (both swap width
+// and height), so it cannot catch a CW/ACW swap. This test decodes the source and each transformed output and requires
+// the output pixels to equal the source pixels mapped by the requested D4 orientation:
+// (displayed_out = M * displayed_source).
+// A wrong orientation -- e.g. the irot decode bug that swapped CW/ACW for sources carrying irot=1/3 -- fails the pixel
+// comparison.
+bool PixelsMatch
+(
+	const tPixel4b* in,  int iW, int iH, int m00, int m01, int m10, int m11,
+	const tPixel4b* out, int oW, int oH, bool exactMatch = true
+)
 {
-	tImageSubDir("Type_HEIC/");
-
-	// tImageHEIC can only load, so we verify integrity by saving each loaded file as a TGA for visual inspection.
-	// A bad file or a failed load will cause a tRequire failure above.
-	// Explicit list of the HEIC images in this folder (PascalCase basenames). No directory scan: stray files
-	// (e.g. the output the lossless-transform test writes into this folder) must not affect results -- only the
-	// images named here are loaded.
-	const char* kImages[] =
+	// out = in * M  (Tacent's row-vector convention, as in tUtilHEIF::ApplyRotation), so in = out * M^T.
+	// For the 8 D4 matrices: in = (m00*cx + m01*cy, m10*cx + m11*cy).
+	int match = 0, total = 0;
+	for (int oy = 0; oy < oH; ++oy)
 	{
-		"ChefWithTrumpet",
-		"ChildrensShowTheater",
-		"ClassicCar",
-		"GreyhoundsLookingForATable",
-		"OldSafeWall",
-		"SampleSushiSticker",
-		"SewingThreads",
-		"ShelfChristmasDecoration",
-		"Soundboard",
-		"TacentTestPattern"
-	};
+		for (int ox = 0; ox < oW; ++ox)
+		{
+			double cx = ox - 0.5 * (oW - 1);
+			double cy = oy - 0.5 * (oH - 1);
+			int ix = tMath::tRoundToInt(m00 * cx + m01 * cy + 0.5 * (iW - 1));
+			int iy = tMath::tRoundToInt(m10 * cx + m11 * cy + 0.5 * (iH - 1));
+			if ((ix < 0) || (ix >= iW) || (iy < 0) || (iy >= iH))
+				return false;
 
-	tImageHEIC heic;
-	for (const char* base : kImages)
-	{
-		tString name = tString(base) + ".heic";
-		tRequire(tSystem::tFileExists(name));
-		tPrintf("HEIC Load %s\n", name.Chr());
-		heic.Load(name);
-		tRequire(heic.IsValid());
-		int width = heic.GetWidth();
-		int height = heic.GetHeight();
-		tPixel4b* pixels = heic.GetPixels();
-		tRequire(pixels);
-
-		tImageTGA tga(heic.StealPixels(), width, height, true);
-		tRequire(tga.IsValid());
-		tga.Save("Δ" + tString(base) + "_Decoded.tga");
+			total++;
+			if (tStd::tMemcmp(&in[iy * iW + ix], &out[oy * oW + ox], sizeof(tPixel4b)) == 0)
+				match++;
+		}
 	}
 
-	// Lossless orientation transforms (rotate / flip) for HEIC are applied by rewriting the 'irot' / 'imir'
-	// item-property metadata (the compressed image data is never touched). For every image, apply all 8 D4
-	// orientations, save the rewritten-orientation container (Greek-Delta prefix), reload it, and require only
-	// that it is valid with the expected dimensions (we no longer compare individual pixels).
-	const HEIFTransform kAll[] =
+	if (exactMatch)
+	{
+		tPrintf("   pixel-exact %d%% (%d/%d)\n", (total ? (100 * match / total) : 0), match, total);
+		return match == total;
+	}
+
+	// Allow compression noise. A CORRECT orientation must preserve most pixels (high ratio); a WRONG orientation (e.g.
+	// CW swapped with ACW) maps to the wrong half and collapses the ratio toward ~0. 50% cleanly separates the two.
+	const int ratioPct = total ? (100 * match / total) : 0;
+	tPrintf("   pixel-exact %d%% (%d/%d)\n", ratioPct, match, total);
+	return ratioPct >= 50;
+}
+
+
+void ScanAll
+(
+	const tPixel4b* in,  int iW, int iH,
+	const tPixel4b* out, int oW, int oH
+)
+{
+	struct T { const char* n; int m00, m01, m10, m11; bool swap; };
+	const T txs[] =
+	{
+		{ "Identity",     1,  0,  0,  1, false },
+		{ "Rotate90CW",   0, -1,  1,  0, true },
+		{ "Rotate90ACW",  0,  1, -1,  0, true },
+		{ "Rotate180",   -1,  0,  0, -1, false },
+		{ "FlipH",       -1,  0,  0,  1, false },
+		{ "FlipV",        1,  0,  0, -1, false },
+		{ "FlipMainDiag", 0,  1,  1,  0, true },
+		{ "FlipAntiDiag", 0, -1, -1,  0, true }
+	};
+	const int step = (oW > 96) ? (oW / 96 + 1) : 1;
+	for (const T& t : txs)
+	{
+		int ew = t.swap ? iH : iW;
+		int eh = t.swap ? iW : iH;
+		if (ew != oW || eh != oH)
+		{
+			tPrintf("    scan %-14s (dims %dx%d) SKIP\n", t.n, ew, eh);
+			continue;
+		}
+
+		int match = 0, total = 0;
+		for (int oy = 0; oy < oH; oy += step)
+		{
+			for (int ox = 0; ox < oW; ox += step)
+			{
+				double cx = ox - 0.5 * (oW - 1);
+				double cy = oy - 0.5 * (oH - 1);
+				int ix = tMath::tRoundToInt(t.m00 * cx + t.m01 * cy + 0.5 * (iW - 1));
+				int iy = tMath::tRoundToInt(t.m10 * cx + t.m11 * cy + 0.5 * (iH - 1));
+				if ((ix < 0) || (ix >= iW) || (iy < 0) || (iy >= iH))
+					continue;
+				total++;
+
+				if (tStd::tMemcmp(&in[iy * iW + ix], &out[oy * oW + ox], sizeof(tPixel4b)) == 0)
+					match++;
+			}
+		}
+
+		int pct = total ? (100 * match / total) : 0;
+		tPrintf("    scan %-14s %d%% (%d/%d)\n", t.n, pct, match, total);
+	}
+} } }
+
+
+// Shared helpers for the double-flip / triple-flip orientation tests. tImageHEIC and tImageAVIF expose identical
+// load/save/lossless-transform interfaces (both are HEIF containers), so a single template over the image type covers
+// both formats.
+namespace { namespace ImageHEIFHelper {
+
+
+// Applies the same flip twice (save + reload between the two) and verifies the result is the identity orientation. This
+// exercises the 'imir' box removal/reuse path in tUtilHEIF -- the first flip writes/updates the imir box, the second
+// must remove it (rewriting to "free") or reuse the ghost slot. A correct implementation must produce a file whose
+// decoded pixels match the original source.
+template <typename TImage> void FlipDouble(const char* image, HEIFTransform flip, const char* unitNameLocal)
+{
+	tString base = tSystem::tGetFileBaseName(image);
+	tSystem::tFileType fileType = tSystem::tGetFileType(image);
+	tString ext = tSystem::tGetExtension(fileType);
+	tAssert((flip == HEIFTransform::FlipH) || (flip == HEIFTransform::FlipV));
+	const char* tag = (fileType == tSystem::tFileType::HEIC) ? "HEIC" : "AVIF";
+	const char* flipName = (flip == HEIFTransform::FlipH) ? "FlipH" : "FlipV";
+
+	typename TImage::LoadParams params;
+	params.Flags = TImage::LoadFlag_NoDecode;
+	tString saveName;
+
+	// Decode the source once for reference pixels.
+	TImage srcImg(image);
+	tRequire(srcImg.IsValid());
+	const int sw = srcImg.GetWidth();
+	const int sh = srcImg.GetHeight();
+	tPixel4b* spix = srcImg.GetPixels();
+	tRequire(spix);
+
+	// First flip: load (no decode) -> FlipH/V -> save.
+	TImage flip1;
+	tRequire(flip1.Load(image, params));
+	tRequire(flip1.LosslessTransform(flip));
+	SetSaveName(tString("ω") + base + "_" + flipName + "_1." + ext);
+	tRequire(flip1.Save(saveName));
+	tPrintf("  %s %s flip1 saved: %s\n", tag, flipName, saveName.Chr());
+
+	// Second flip: reload (no decode) -> FlipH/V again -> save.
+	TImage flip2;
+	tRequire(flip2.Load(saveName, params));
+	tRequire(flip2.LosslessTransform(flip));
+	SetSaveName(tString("ω") + base + "_" + flipName + "_2." + ext);
+	tRequire(flip2.Save(saveName));
+	tPrintf("  %s %s flip2 saved: %s\n", tag, flipName, saveName.Chr());
+
+	// Verify: double-flip == identity, so pixels must match source.
+	TImage flip2dec(saveName);
+	tRequire(flip2dec.IsValid());
+	tRequire(flip2dec.GetWidth() == sw);
+	tRequire(flip2dec.GetHeight() == sh);
+	tPixel4b* opix = flip2dec.GetPixels();
+	tRequire(opix);
+
+	// Identity: m00=1, m01=0, m10=0, m11=1
+	tRequire(DihedralHelper::PixelsMatch(spix, sw, sh, 1, 0, 0, 1, opix, sw, sh));
+	tPrintf("  %s %s double-flip OK (%dx%d)\n", tag, flipName, sw, sh);
+}
+
+
+// Applies the same flip three times (save + reload between each) and verifies the result equals a single flip. This
+// exercises the 'free' box reuse path in tUtilHEIF -- flip 3 must restore the "free" ghost back to "imir" -- which was
+// previously blocked by the early-exit guard.
+template <typename TImage> void FlipTriple(const char* image, HEIFTransform flip, const char* unitNameLocal)
+{
+	tString base = tSystem::tGetFileBaseName(image);
+	tSystem::tFileType fileType = tSystem::tGetFileType(image);
+	tString ext = tSystem::tGetExtension(fileType);
+	tAssert((flip == HEIFTransform::FlipH) || (flip == HEIFTransform::FlipV));
+	const char* tag = (fileType == tSystem::tFileType::HEIC) ? "HEIC" : "AVIF";
+	const char* flipName = (flip == HEIFTransform::FlipH) ? "FlipH" : "FlipV";
+	typename TImage::LoadParams params;
+	params.Flags = TImage::LoadFlag_NoDecode;
+	tString saveName;
+
+	// Decode the source once for reference pixels.
+	TImage srcImg(image);
+	tRequire(srcImg.IsValid());
+	const int sw = srcImg.GetWidth();
+	const int sh = srcImg.GetHeight();
+	tPixel4b* spix = srcImg.GetPixels();
+	tRequire(spix);
+
+	// Flip 1
+	TImage flip1;
+	tRequire(flip1.Load(image, params));
+	tRequire(flip1.LosslessTransform(flip));
+	SetSaveName(tString("ω") + base + "_" + flipName + "_t1." + ext);
+	tRequire(flip1.Save(saveName));
+	tPrintf("  %s %s triple step1 saved: %s\n", tag, flipName, saveName.Chr());
+
+	// Flip 2
+	TImage flip2;
+	tRequire(flip2.Load(saveName, params));
+	tRequire(flip2.LosslessTransform(flip));
+	SetSaveName(tString("ω") + base + "_" + flipName + "_t2." + ext);
+	tRequire(flip2.Save(saveName));
+	tPrintf("  %s %s triple step2 saved: %s\n", tag, flipName, saveName.Chr());
+
+	// Flip 3 (exercises the free-box reuse path)
+	TImage flip3;
+	tRequire(flip3.Load(saveName, params));
+	tRequire(flip3.LosslessTransform(flip));
+	SetSaveName(tString("ω") + base + "_" + flipName + "_t3." + ext);
+	tRequire(flip3.Save(saveName));
+	tPrintf("  %s %s triple step3 saved: %s\n", tag, flipName, saveName.Chr());
+
+	// Verify: triple-flip == single-flip
+	TImage flip3dec(saveName);
+	tRequire(flip3dec.IsValid());
+	tRequire(flip3dec.GetWidth() == sw);
+	tRequire(flip3dec.GetHeight() == sh);
+	tPixel4b* opix = flip3dec.GetPixels();
+	tRequire(opix);
+
+	// FlipH: m00=-1, m01=0, m10=0, m11=1
+	// FlipV: m00=1,  m01=0, m10=0, m11=-1
+	const int m00 = (flip == HEIFTransform::FlipH) ? -1 : 1;
+	const int m11 = (flip == HEIFTransform::FlipV) ? -1 : 1;
+	tRequire(DihedralHelper::PixelsMatch(spix, sw, sh, m00, 0, 0, m11, opix, sw, sh));
+	tPrintf("  %s %s triple-flip OK == single-flip (%dx%d)\n", tag, flipName, sw, sh);
+} } }
+
+
+tTestUnit(ImageAVIF)
+{
+	tImageSubDir("Type_AVIF/");
+
+	// tImageAVIF can only load, so we verify integrity by saving each loaded file as a TGA for visual inspection. A bad
+	// file or a failed load will cause a tRequire failure.
+	const char* images[] =
+	{
+		"ParisIcc.avif",
+		"SeineHdrSRGB.avif",
+		"TacentTestPatternRGBA.avif"
+	};
+
+	tImageAVIF avif;
+	for (const char* src : images)
+	{
+		tPrintf("AVIF Load %s\n", src);
+		avif.Load(src);
+		tRequire(avif.IsValid());
+		int width = avif.GetWidth();
+		int height = avif.GetHeight();
+		tPixel4b* pixels = avif.GetPixels();
+		tRequire(pixels);
+
+		tImageTGA tga(avif.StealPixels(), width, height, true);
+		tRequire(tga.IsValid());
+		SetSaveName(tString("ω") + tSystem::tGetFileBaseName(src) + ".tga");
+		tga.Save(saveName);
+	}
+
+	// Lossless orientation transforms (rotate / flip) for AVIF work identically to HEIC: the 'irot' / 'imir'
+	// item-property metadata is rewritten (the compressed image data is never touched). For every image, apply
+	// all 8 D4 orientations, save the rewritten-orientation container (Greek-Omega prefix), reload it, and
+	// require only that it is valid with the expected dimensions. Note that HEIF is not a typo -- it is the container
+	// format for both AVIF and HEIC, and the transforms are defined in the HEIF spec.
+	const HEIFTransform txs[] =
 	{
 		HEIFTransform::Identity,
 		HEIFTransform::Rotate90CW,
@@ -2195,26 +2414,155 @@ tTestUnit(ImageHEIC)
 		HEIFTransform::FlipMainDiag,
 		HEIFTransform::FlipAntiDiag,
 	};
-	const char* kNames[8] = { "Identity", "Rotate90CW", "Rotate90ACW", "Rotate180", "FlipH", "FlipV", "FlipMainDiag", "FlipAntiDiag" };
-	const int kNum = int(sizeof(kAll) / sizeof(kAll[0]));
+	const char* txNames[8] = { "Identity", "Rotate90CW", "Rotate90ACW", "Rotate180", "FlipH", "FlipV", "FlipMainDiag", "FlipAntiDiag" };
+	const int txNum = tNumElements(txs);
 
-	for (const char* base : kImages)
+	for (const char* src : images)
 	{
-		tString src = tString(base) + ".heic";
-		tRequire(tSystem::tFileExists(src));
-
 		// Source dimensions (decoded) so we can compute each transform's expected output dimensions.
-		tImageHEIC probe(src);
+		tImageAVIF probe(src);
 		tRequire(probe.IsValid());
 		const int sw = probe.GetWidth();
 		const int sh = probe.GetHeight();
 
-		for (int i = 0; i < kNum; i++)
+		for (int i = 0; i < txNum; i++)
 		{
 			// The four transforms that rotate by 90/270 degrees or flip across a diagonal swap width and height;
 			// the other four (identity, 180, horizontal flip, vertical flip) keep them.
-			const bool swapDims = (kAll[i] == HEIFTransform::Rotate90CW) || (kAll[i] == HEIFTransform::Rotate90ACW)
-				|| (kAll[i] == HEIFTransform::FlipMainDiag) || (kAll[i] == HEIFTransform::FlipAntiDiag);
+			const bool swapDims =
+				(txs[i] == HEIFTransform::Rotate90CW)	|| (txs[i] == HEIFTransform::Rotate90ACW) ||
+				(txs[i] == HEIFTransform::FlipMainDiag) || (txs[i] == HEIFTransform::FlipAntiDiag);
+			const int ew = swapDims ? sh : sw;
+			const int eh = swapDims ? sw : sh;
+
+			// Load the container without decoding, apply the lossless transform in memory, then save the
+			// rewritten-orientation container to disk (kept on disk for manual inspection).
+			tImageAVIF::LoadParams params;
+			params.Flags = tImageAVIF::LoadFlag_NoDecode;
+			tImageAVIF work;
+			tRequire(work.Load(src, params));
+			tRequire(work.LosslessTransform(txs[i]));
+			SetSaveName(tString("ω") + tSystem::tGetFileBaseName(src) + "_" + txNames[i] + ".avif");
+			bool saved = work.Save(saveName);
+			tRequire(saved);
+
+			// Reload the saved container (this decodes it) and verify it is valid with the expected dimensions.
+			tImageAVIF out(saveName);
+			tRequire(out.IsValid());
+			tRequire(out.GetWidth() == ew);
+			tRequire(out.GetHeight() == eh);
+			tPrintf("AVIF %s: %dx%d -> %dx%d (expected %dx%d) OK\n", txNames[i], sw, sh, out.GetWidth(), out.GetHeight(), ew, eh);
+		}
+	}
+
+	// AVIF && move-Load. The source array is consumed (cleared) on success.
+	tArray<uint8> avifMove;
+	tRequire(tSystem::tLoadFile("ParisIcc.avif", avifMove));
+	tImageAVIF imgAVIFMove;
+	tRequire(imgAVIFMove.Load(tStd::rVal(avifMove)));
+	tRequire(avifMove.GetNumElements() == 0);
+
+	// AVIF double-flips.
+	ImageHEIFHelper::FlipDouble<tImageAVIF>("TacentTestPatternRGBA.avif", HEIFTransform::FlipH, unitNameLocal);
+	ImageHEIFHelper::FlipDouble<tImageAVIF>("TacentTestPatternRGBA.avif", HEIFTransform::FlipV, unitNameLocal);
+
+	// AVIF triple-flips.
+	ImageHEIFHelper::FlipTriple<tImageAVIF>("TacentTestPatternRGBA.avif", HEIFTransform::FlipH, unitNameLocal);
+	ImageHEIFHelper::FlipTriple<tImageAVIF>("TacentTestPatternRGBA.avif", HEIFTransform::FlipV, unitNameLocal);
+
+	tImageRestoreDir();
+}
+
+
+tTestUnit(ImageHEIC)
+{
+	tImageSubDir("Type_HEIC/");
+
+	// tImageHEIC can only load, so we verify integrity by saving each loaded file as a TGA for visual inspection. A bad
+	// file or a failed load will cause a tRequire failure. The list carries the full file names (with extensions);
+	// there is no directory scan -- stray artifacts written into this folder by the tests must not affect results.
+	const char* images[] =
+	{
+		"ChefWithTrumpet.heic",
+		"ChildrensShowTheater.heic",
+		"ClassicCar.heic",
+		"GreyhoundsLookingForATable.heic",
+		"OldSafeWall.heic",
+		"SampleSushiSticker.heic",
+		"SewingThreads.heic",
+		"ShelfChristmasDecoration.heic",
+		"Soundboard.heic",
+		"TacentTestPattern.heic"
+	};
+
+	tImageHEIC heic;
+	for (const char* src : images)
+	{
+		tPrintf("HEIC Load %s\n", src);
+		heic.Load(src);
+		tRequire(heic.IsValid());
+		int width = heic.GetWidth();
+		int height = heic.GetHeight();
+		tPixel4b* pixels = heic.GetPixels();
+		tRequire(pixels);
+
+		tImageTGA tga(heic.StealPixels(), width, height, true);
+		tRequire(tga.IsValid());
+		SetSaveName(tString("ω") + tSystem::tGetFileBaseName(src) + ".tga");
+		tga.Save(saveName);
+	}
+
+	// Lossless orientation transforms (rotate / flip) for HEIC are applied by rewriting the 'irot' / 'imir'
+	// item-property metadata (the compressed image data is never touched). For every image, apply all 8 D4
+	// orientations, save the rewritten-orientation container (lower-case omega prefix), reload it, and require
+	// that it is valid with the expected dimensions and that its decoded pixels equal the source mapped by the
+	// orientation -- the pixel check is what distinguishes Rotate90CW from Rotate90ACW, which a dimension check
+	// cannot.
+	const HEIFTransform txs[] =
+	{
+		HEIFTransform::Identity,
+		HEIFTransform::Rotate90CW,
+		HEIFTransform::Rotate90ACW,
+		HEIFTransform::Rotate180,
+		HEIFTransform::FlipH,
+		HEIFTransform::FlipV,
+		HEIFTransform::FlipMainDiag,
+		HEIFTransform::FlipAntiDiag,
+	};
+	const char* txNames[8] = { "Identity", "Rotate90CW", "Rotate90ACW", "Rotate180", "FlipH", "FlipV", "FlipMainDiag", "FlipAntiDiag" };
+	const int txNum = tNumElements(txs);
+
+	// The D4 matrix (displayed = M * stored) for each transform, in the same order as txs, used to map the source
+	// pixels for the pixel-exact check.
+	const int txMatrix[8][4] =
+	{
+		{  1,  0,  0,  1 },
+		{  0, -1,  1,  0 },
+		{  0,  1, -1,  0 },
+		{ -1,  0,  0, -1 },
+		{ -1,  0,  0,  1 },
+		{  1,  0,  0, -1 },
+		{  0,  1,  1,  0 },
+		{  0, -1, -1,  0 }
+	};
+
+	for (const char* src : images)
+	{
+		// Decode the source once (tacent's displayed orientation) as the reference pixel buffer.
+		tImageHEIC refImg(src);
+		tRequire(refImg.IsValid());
+		const int sw = refImg.GetWidth();
+		const int sh = refImg.GetHeight();
+		tPixel4b* spix = refImg.GetPixels();
+		tRequire(spix);
+
+		for (int i = 0; i < txNum; i++)
+		{
+			// The four transforms that rotate by 90/270 degrees or flip across a diagonal swap width and height;
+			// the other four (identity, 180, horizontal flip, vertical flip) keep them.
+			const bool swapDims =
+				(txs[i] == HEIFTransform::Rotate90CW)	|| (txs[i] == HEIFTransform::Rotate90ACW) ||
+				(txs[i] == HEIFTransform::FlipMainDiag) || (txs[i] == HEIFTransform::FlipAntiDiag);
 			const int ew = swapDims ? sh : sw;
 			const int eh = swapDims ? sw : sh;
 
@@ -2224,18 +2572,22 @@ tTestUnit(ImageHEIC)
 			params.Flags = tImageHEIC::LoadFlag_NoDecode;
 			tImageHEIC work;
 			tRequire(work.Load(src, params));
-			tRequire(work.LosslessTransform(kAll[i]));
-			tString outName = tString("Δ") + base + "_" + kNames[i] + ".heic";
-			tSystem::tDeleteFile(outName, true, false);
-			tRequire(work.Save(outName));
-			tRequire(tSystem::tFileExists(outName));
+			tRequire(work.LosslessTransform(txs[i]));
+			SetSaveName(tString("ω") + tSystem::tGetFileBaseName(src) + "_" + txNames[i] + ".heic");
+			bool saved = work.Save(saveName);
+			tRequire(saved);
 
-			// Reload the saved container (this decodes it) and verify it is valid with the expected dimensions.
-			tImageHEIC out(outName);
+			// Reload the saved container (this decodes it) and verify it is valid with the expected dimensions and
+			// that its decoded pixels equal the source mapped by the D4 orientation.
+			tImageHEIC out(saveName);
 			tRequire(out.IsValid());
 			tRequire(out.GetWidth() == ew);
 			tRequire(out.GetHeight() == eh);
-			tPrintf("HEIC %s: %dx%d -> %dx%d (expected %dx%d) OK\n", kNames[i], sw, sh, out.GetWidth(), out.GetHeight(), ew, eh);
+			tPixel4b* opix = out.GetPixels();
+			tRequire(opix);
+			tPrintf("HEIC %s: %dx%d -> %dx%d (expected %dx%d)\n", txNames[i], sw, sh, out.GetWidth(), out.GetHeight(), ew, eh);
+			DihedralHelper::ScanAll(spix, sw, sh, opix, ew, eh);
+			tRequire(DihedralHelper::PixelsMatch(spix, sw, sh, txMatrix[i][0], txMatrix[i][1], txMatrix[i][2], txMatrix[i][3], opix, ew, eh));
 		}
 	}
 
@@ -2246,534 +2598,13 @@ tTestUnit(ImageHEIC)
 	tRequire(imgHEICMove.IsValid());
 	tRequire(heicMove.GetNumElements() == 0);
 
-	tImageRestoreDir();
-}
-
-
-// Pixel-level verification of the HEIC lossless orientation transforms.
-//
-// The dimension-only check in the ImageHEIC test above CANNOT distinguish Rotate90CW from Rotate90ACW (both swap width
-// and height), so it cannot catch a CW/ACW swap. This test decodes the source and each transformed output and requires
-// the output pixels to equal the source pixels mapped by the requested D4 orientation
-// (displayed_out = M * displayed_source). A wrong orientation -- e.g. the irot decode bug that swapped CW/ACW for
-// sources carrying irot=1/3 -- fails the pixel comparison.
-static int tD4Round(double v)
-{
-	return (v >= 0.0) ? (int)(v + 0.5) : (int)(v - 0.5);
-}
-
-
-static bool tD4PixelsMatch
-(
-	const tPixel4b* in, int iw, int ih,
-	int m00, int m01, int m10, int m11,
-	const tPixel4b* out, int ow, int oh
-)
-{
-	// out = in * M  (Tacent's row-vector convention, as in tUtilHEIF::ApplyRotation), so in = out * M^T.
-	// For the 8 D4 matrices: in = (m00*cx + m01*cy, m10*cx + m11*cy).
-	int match = 0, total = 0;
-	for (int oy = 0; oy < oh; ++oy)
-	{
-		for (int ox = 0; ox < ow; ++ox)
-		{
-			double cx = ox - 0.5 * (ow - 1);
-			double cy = oy - 0.5 * (oh - 1);
-			int ix = tD4Round(m00 * cx + m01 * cy + 0.5 * (iw - 1));
-			int iy = tD4Round(m10 * cx + m11 * cy + 0.5 * (ih - 1));
-			if ((ix < 0) || (ix >= iw) || (iy < 0) || (iy >= ih))
-				return false;
-			++total;
-			if (memcmp(&in[iy * iw + ix], &out[oy * ow + ox], sizeof(tPixel4b)) == 0)
-				++match;
-		}
-	}
-
-	// HEVC is lossy, so allow compression noise. A CORRECT orientation must preserve most pixels
-	// (high ratio); a WRONG orientation (e.g. CW swapped with ACW) maps to the wrong half and
-	// collapses the ratio toward ~0. 50% cleanly separates the two.
-	const int ratioPct = total ? (100 * match / total) : 0;
-	tPrintf("   pixel-exact %d%% (%d/%d)\n", ratioPct, match, total);
-	return ratioPct >= 50;
-}
-
-
-static void tD4ScanAll(const tPixel4b* in, int iw, int ih, const tPixel4b* out, int ow, int oh)
-{
-	struct T { const char* n; int m00, m01, m10, m11; bool swap; };
-	const T k[] =
-	{
-		{ "Identity",     1,  0,  0,  1, false },
-		{ "Rotate90CW",   0, -1,  1,  0, true },
-		{ "Rotate90ACW",  0,  1, -1,  0, true },
-		{ "Rotate180",   -1,  0,  0, -1, false },
-		{ "FlipH",       -1,  0,  0,  1, false },
-		{ "FlipV",        1,  0,  0, -1, false },
-		{ "FlipMainDiag", 0,  1,  1,  0, true },
-		{ "FlipAntiDiag", 0, -1, -1,  0, true },
-	};
-	const int step = (ow > 96) ? (ow / 96 + 1) : 1;
-	for (const T& t : k)
-	{
-		int ew = t.swap ? ih : iw;
-		int eh = t.swap ? iw : ih;
-		if (ew != ow || eh != oh) { tPrintf("    scan %-14s (dims %dx%d) SKIP\n", t.n, ew, eh); continue; }
-		int match = 0, total = 0;
-		for (int oy = 0; oy < oh; oy += step)
-			for (int ox = 0; ox < ow; ox += step)
-			{
-				double cx = ox - 0.5 * (ow - 1);
-				double cy = oy - 0.5 * (oh - 1);
-				int ix = tD4Round(t.m00 * cx + t.m01 * cy + 0.5 * (iw - 1));
-				int iy = tD4Round(t.m10 * cx + t.m11 * cy + 0.5 * (ih - 1));
-				if ((ix < 0) || (ix >= iw) || (iy < 0) || (iy >= ih)) continue;
-				++total;
-				if (memcmp(&in[iy * iw + ix], &out[oy * ow + ox], sizeof(tPixel4b)) == 0) ++match;
-			}
-		int pct = total ? (100 * match / total) : 0;
-		tPrintf("    scan %-14s %d%% (%d/%d)\n", t.n, pct, match, total);
-	}
-}
-
-
-tTestUnit(ImageHEICRotatePixelVerify)
-{
-	tImageSubDir("Type_HEIC/");
-
-	const char* kImages[] =
-	{
-		"ChefWithTrumpet", "ChildrensShowTheater", "ClassicCar", "GreyhoundsLookingForATable",
-		"OldSafeWall", "SewingThreads", "ShelfChristmasDecoration", "Soundboard", "TacentTestPattern"
-	};
-
-	// The 8 D4 orientations: matrix (displayed = M * stored) and whether it swaps width/height.
-	struct T { HEIFTransform t; int m00, m01, m10, m11; bool swap; const char* name; };
-	const T kT[] =
-	{
-		{ HEIFTransform::Identity,      1,  0,  0,  1, false, "Identity" },
-		{ HEIFTransform::Rotate90CW,    0, -1,  1,  0, true,  "Rotate90CW" },
-		{ HEIFTransform::Rotate90ACW,   0,  1, -1,  0, true,  "Rotate90ACW" },
-		{ HEIFTransform::Rotate180,    -1,  0,  0, -1, false, "Rotate180" },
-		{ HEIFTransform::FlipH,        -1,  0,  0,  1, false, "FlipH" },
-		{ HEIFTransform::FlipV,         1,  0,  0, -1, false, "FlipV" },
-		{ HEIFTransform::FlipMainDiag,  0,  1,  1,  0, true,  "FlipMainDiag" },
-		{ HEIFTransform::FlipAntiDiag,  0, -1, -1,  0, true,  "FlipAntiDiag" },
-	};
-	const int kNum = int(sizeof(kT) / sizeof(kT[0]));
-
-	for (const char* base : kImages)
-	{
-		tString src = tString(base) + ".heic";
-
-		// Decode the source once (tacent's displayed orientation) as the reference pixel buffer.
-		tImageHEIC refImg(src);
-		tRequire(refImg.IsValid());
-		const int sw = refImg.GetWidth();
-		const int sh = refImg.GetHeight();
-		tPixel4b* spix = refImg.GetPixels();
-		tRequire(spix);
-
-		for (int i = 0; i < kNum; ++i)
-		{
-			const int ew = kT[i].swap ? sh : sw;
-			const int eh = kT[i].swap ? sw : sh;
-
-			tImageHEIC::LoadParams params;
-			params.Flags = tImageHEIC::LoadFlag_NoDecode;
-			tImageHEIC work;
-			tRequire(work.Load(src, params));
-			tRequire(work.LosslessTransform(kT[i].t));
-			tString outName = tString("Pv_") + base + "_" + kT[i].name + ".heic";
-			tSystem::tDeleteFile(outName, true, false);
-			tRequire(work.Save(outName));
-
-			tImageHEIC out(outName);
-			tRequire(out.IsValid());
-			tRequire(out.GetWidth() == ew);
-			tRequire(out.GetHeight() == eh);
-			tPixel4b* opix = out.GetPixels();
-			tRequire(opix);
-			tPrintf("  [DIAG %s %s]\n", base, kT[i].name);
-			tD4ScanAll(spix, sw, sh, opix, ew, eh);
-			tRequire(tD4PixelsMatch(spix, sw, sh, kT[i].m00, kT[i].m01, kT[i].m10, kT[i].m11, opix, ew, eh));
-			tPrintf("HEIC pixel-verify %s %s: %dx%d -> %dx%d OK\n", base, kT[i].name, sw, sh, ew, eh);
-		}
-	}
-
-	tImageRestoreDir();
-}
-
-
-// Double-flip tests: verify that applying the same flip twice (save + reload between the two) returns to the identity
-// orientation. This exercises the 'imir' box removal/reuse path in tUtilHEIF -- the first flip writes/updates the imir
-// box, the second must remove it (rewriting to "free") or reuse the ghost slot. A correct implementation must produce a
-// file whose decoded pixels match the original source.
-//
-// 4 test sequences x 2 saves each = 8 total saves:
-//   HEIC:  FlipH x2,  FlipV x2
-//   AVIF:  FlipH x2,  FlipV x2
-static void tFlipDouble_HEIC(const char* base, HEIFTransform flip, const char* label)
-{
-	tString src = tString(base) + ".heic";
-
-	// Decode the source once for reference pixels.
-	tImageHEIC refImg(src);
-	tRequire(refImg.IsValid());
-	const int sw = refImg.GetWidth();
-	const int sh = refImg.GetHeight();
-	tPixel4b* spix = refImg.GetPixels();
-	tRequire(spix);
-
-	// First flip: load (no decode) -> FlipH/V -> save.
-	tImageHEIC::LoadParams params;
-	params.Flags = tImageHEIC::LoadFlag_NoDecode;
-	tImageHEIC work1;
-	tRequire(work1.Load(src, params));
-	tRequire(work1.LosslessTransform(flip));
-	tString out1 = tString("\u0394") + base + "_" + label + "_1.heic";
-	tSystem::tDeleteFile(out1, true, false);
-	tRequire(work1.Save(out1));
-	tRequire(tSystem::tFileExists(out1));
-	tPrintf("  HEIC %s step1 saved: %s\n", label, out1.Chr());
-
-	// Second flip: reload (no decode) -> FlipH/V again -> save.
-	tImageHEIC work2;
-	tRequire(work2.Load(out1, params));
-	tRequire(work2.LosslessTransform(flip));
-	tString out2 = tString("\u0394") + base + "_" + label + "_2.heic";
-	tSystem::tDeleteFile(out2, true, false);
-	tRequire(work2.Save(out2));
-	tRequire(tSystem::tFileExists(out2));
-	tPrintf("  HEIC %s step2 saved: %s\n", label, out2.Chr());
-
-	// Verify: double-flip == identity, so pixels must match source.
-	tImageHEIC out2dec(out2);
-	tRequire(out2dec.IsValid());
-	tRequire(out2dec.GetWidth() == sw);
-	tRequire(out2dec.GetHeight() == sh);
-	tPixel4b* opix = out2dec.GetPixels();
-	tRequire(opix);
-
-	// Identity: m00=1, m01=0, m10=0, m11=1
-	tRequire(tD4PixelsMatch(spix, sw, sh, 1, 0, 0, 1, opix, sw, sh));
-	tPrintf("  HEIC %s double-flip OK (%dx%d)\n", label, sw, sh);
-}
-
-
-static void tFlipDouble_AVIF(const char* base, HEIFTransform flip, const char* label)
-{
-	tString src = tString(base) + ".avif";
-
-	// Decode the source once for reference pixels.
-	tImageAVIF refImg(src);
-	tRequire(refImg.IsValid());
-	const int sw = refImg.GetWidth();
-	const int sh = refImg.GetHeight();
-	tPixel4b* spix = refImg.GetPixels();
-	tRequire(spix);
-
-	// First flip: load (no decode) -> FlipH/V -> save.
-	tImageAVIF::LoadParams params;
-	params.Flags = tImageAVIF::LoadFlag_NoDecode;
-	tImageAVIF work1;
-	tRequire(work1.Load(src, params));
-	tRequire(work1.LosslessTransform(flip));
-	tString out1 = tString("\u0394") + base + "_" + label + "_1.avif";
-	tSystem::tDeleteFile(out1, true, false);
-	tRequire(work1.Save(out1));
-	tRequire(tSystem::tFileExists(out1));
-	tPrintf("  AVIF %s step1 saved: %s\n", label, out1.Chr());
-
-	// Second flip: reload (no decode) -> FlipH/V again -> save.
-	tImageAVIF work2;
-	tRequire(work2.Load(out1, params));
-	tRequire(work2.LosslessTransform(flip));
-	tString out2 = tString("\u0394") + base + "_" + label + "_2.avif";
-	tSystem::tDeleteFile(out2, true, false);
-	tRequire(work2.Save(out2));
-	tRequire(tSystem::tFileExists(out2));
-	tPrintf("  AVIF %s step2 saved: %s\n", label, out2.Chr());
-
-	// Verify: double-flip == identity, so pixels must match source.
-	tImageAVIF out2dec(out2);
-	tRequire(out2dec.IsValid());
-	tRequire(out2dec.GetWidth() == sw);
-	tRequire(out2dec.GetHeight() == sh);
-	tPixel4b* opix = out2dec.GetPixels();
-	tRequire(opix);
-
-	// Identity: m00=1, m01=0, m10=0, m11=1
-	tRequire(tD4PixelsMatch(spix, sw, sh, 1, 0, 0, 1, opix, sw, sh));
-	tPrintf("  AVIF %s double-flip OK (%dx%d)\n", label, sw, sh);
-}
-
-
-tTestUnit(ImageFlipDouble)
-{
 	// HEIC double-flips.
-	tImageSubDir("Type_HEIC/");
-	const char* heicBase = "TacentTestPattern";
-	tFlipDouble_HEIC(heicBase, HEIFTransform::FlipH, "FlipH");
-	tFlipDouble_HEIC(heicBase, HEIFTransform::FlipV, "FlipV");
-	tImageRestoreDir();
+	ImageHEIFHelper::FlipDouble<tImageHEIC>("TacentTestPattern.heic", HEIFTransform::FlipH, unitNameLocal);
+	ImageHEIFHelper::FlipDouble<tImageHEIC>("TacentTestPattern.heic", HEIFTransform::FlipV, unitNameLocal);
 
-	// AVIF double-flips.
-	tImageChangeDir("Type_AVIF/");
-	const char* avifBase = "TacentTestPatternRGBA";
-	tFlipDouble_AVIF(avifBase, HEIFTransform::FlipH, "FlipH");
-	tFlipDouble_AVIF(avifBase, HEIFTransform::FlipV, "FlipV");
-	tImageRestoreDir();
-
-	tPrintf("ImageFlipDouble: all 8 flips OK\n");
-}
-
-
-// Triple-flip tests: verify that three consecutive flips (save + reload between each) equals a single flip. This
-// exercises the 'free' box reuse path (Flip 3 must restore the "free" ghost back to "imir"), which was previously
-// blocked by the early-exit guard.
-//
-// 4 test sequences x 3 saves each = 12 total saves:
-//   HEIC:  FlipH x3,  FlipV x3
-//   AVIF:  FlipH x3,  FlipV x3
-static void tFlipTriple_HEIC(const char* base, HEIFTransform flip, const char* label)
-{
-	tString src = tString(base) + ".heic";
-
-	tImageHEIC refImg(src);
-	tRequire(refImg.IsValid());
-	const int sw = refImg.GetWidth();
-	const int sh = refImg.GetHeight();
-	tPixel4b* spix = refImg.GetPixels();
-	tRequire(spix);
-
-	tImageHEIC::LoadParams params;
-	params.Flags = tImageHEIC::LoadFlag_NoDecode;
-
-	// Flip 1
-	tImageHEIC work1;
-	tRequire(work1.Load(src, params));
-	tRequire(work1.LosslessTransform(flip));
-	tString out1 = tString("\u0394") + base + "_" + label + "_t1.heic";
-	tSystem::tDeleteFile(out1, true, false);
-	tRequire(work1.Save(out1));
-	tRequire(tSystem::tFileExists(out1));
-	tPrintf("  HEIC %s triple step1 saved: %s\n", label, out1.Chr());
-
-	// Flip 2
-	tImageHEIC work2;
-	tRequire(work2.Load(out1, params));
-	tRequire(work2.LosslessTransform(flip));
-	tString out2 = tString("\u0394") + base + "_" + label + "_t2.heic";
-	tSystem::tDeleteFile(out2, true, false);
-	tRequire(work2.Save(out2));
-	tRequire(tSystem::tFileExists(out2));
-	tPrintf("  HEIC %s triple step2 saved: %s\n", label, out2.Chr());
-
-	// Flip 3 (exercises the free-box reuse path)
-	tImageHEIC work3;
-	tRequire(work3.Load(out2, params));
-	tRequire(work3.LosslessTransform(flip));
-	tString out3 = tString("\u0394") + base + "_" + label + "_t3.heic";
-	tSystem::tDeleteFile(out3, true, false);
-	tRequire(work3.Save(out3));
-	tRequire(tSystem::tFileExists(out3));
-	tPrintf("  HEIC %s triple step3 saved: %s\n", label, out3.Chr());
-
-	// Verify: triple-flip == single-flip
-	tImageHEIC out3dec(out3);
-	tRequire(out3dec.IsValid());
-	tRequire(out3dec.GetWidth() == sw);
-	tRequire(out3dec.GetHeight() == sh);
-	tPixel4b* opix = out3dec.GetPixels();
-	tRequire(opix);
-
-	// FlipH: m00=-1, m01=0, m10=0, m11=1
-	// FlipV: m00=1,  m01=0, m10=0, m11=-1
-	const int m00 = (flip == HEIFTransform::FlipH) ? -1 : 1;
-	const int m11 = (flip == HEIFTransform::FlipV) ? -1 : 1;
-	tRequire(tD4PixelsMatch(spix, sw, sh, m00, 0, 0, m11, opix, sw, sh));
-	tPrintf("  HEIC %s triple-flip OK == single-flip (%dx%d)\n", label, sw, sh);
-}
-
-
-static void tFlipTriple_AVIF(const char* base, HEIFTransform flip, const char* label)
-{
-	tString src = tString(base) + ".avif";
-
-	tImageAVIF refImg(src);
-	tRequire(refImg.IsValid());
-	const int sw = refImg.GetWidth();
-	const int sh = refImg.GetHeight();
-	tPixel4b* spix = refImg.GetPixels();
-	tRequire(spix);
-
-	tImageAVIF::LoadParams params;
-	params.Flags = tImageAVIF::LoadFlag_NoDecode;
-
-	// Flip 1
-	tImageAVIF work1;
-	tRequire(work1.Load(src, params));
-	tRequire(work1.LosslessTransform(flip));
-	tString out1 = tString("\u0394") + base + "_" + label + "_t1.avif";
-	tSystem::tDeleteFile(out1, true, false);
-	tRequire(work1.Save(out1));
-	tRequire(tSystem::tFileExists(out1));
-	tPrintf("  AVIF %s triple step1 saved: %s\n", label, out1.Chr());
-
-	// Flip 2
-	tImageAVIF work2;
-	tRequire(work2.Load(out1, params));
-	tRequire(work2.LosslessTransform(flip));
-	tString out2 = tString("\u0394") + base + "_" + label + "_t2.avif";
-	tSystem::tDeleteFile(out2, true, false);
-	tRequire(work2.Save(out2));
-	tRequire(tSystem::tFileExists(out2));
-	tPrintf("  AVIF %s triple step2 saved: %s\n", label, out2.Chr());
-
-	// Flip 3 (exercises the free-box reuse path)
-	tImageAVIF work3;
-	tRequire(work3.Load(out2, params));
-	tRequire(work3.LosslessTransform(flip));
-	tString out3 = tString("\u0394") + base + "_" + label + "_t3.avif";
-	tSystem::tDeleteFile(out3, true, false);
-	tRequire(work3.Save(out3));
-	tRequire(tSystem::tFileExists(out3));
-	tPrintf("  AVIF %s triple step3 saved: %s\n", label, out3.Chr());
-
-	// Verify: triple-flip == single-flip
-	tImageAVIF out3dec(out3);
-	tRequire(out3dec.IsValid());
-	tRequire(out3dec.GetWidth() == sw);
-	tRequire(out3dec.GetHeight() == sh);
-	tPixel4b* opix = out3dec.GetPixels();
-	tRequire(opix);
-
-	const int m00 = (flip == HEIFTransform::FlipH) ? -1 : 1;
-	const int m11 = (flip == HEIFTransform::FlipV) ? -1 : 1;
-	tRequire(tD4PixelsMatch(spix, sw, sh, m00, 0, 0, m11, opix, sw, sh));
-	tPrintf("  AVIF %s triple-flip OK == single-flip (%dx%d)\n", label, sw, sh);
-}
-
-
-tTestUnit(ImageFlipTriple)
-{
 	// HEIC triple-flips.
-	tImageSubDir("Type_HEIC/");
-	const char* heicBase = "TacentTestPattern";
-	tFlipTriple_HEIC(heicBase, HEIFTransform::FlipH, "FlipH");
-	tFlipTriple_HEIC(heicBase, HEIFTransform::FlipV, "FlipV");
-	tImageRestoreDir();
-
-	// AVIF triple-flips.
-	tImageChangeDir("Type_AVIF/");
-	const char* avifBase = "TacentTestPatternRGBA";
-	tFlipTriple_AVIF(avifBase, HEIFTransform::FlipH, "FlipH");
-	tFlipTriple_AVIF(avifBase, HEIFTransform::FlipV, "FlipV");
-	tImageRestoreDir();
-
-	tPrintf("ImageFlipTriple: all 12 flips OK\n");
-}
-
-
-tTestUnit(ImageAVIF)
-{
-	tImageSubDir("Type_AVIF/");
-
-	// tImageAVIF can only load, so we verify integrity by saving each loaded file as a TGA for visual inspection.
-	// A bad file or a failed load will cause a tRequire failure above.
-	// Explicit list of the AVIF images in this folder (PascalCase basenames). No directory scan: stray files
-	// (e.g. the output the lossless-transform test writes into this folder) must not affect results -- only the
-	// images named here are loaded.
-	const char* kImages[] =
-	{
-		"ParisIcc",
-		"SeineHdrSRGB",
-		"TacentTestPatternRGBA"
-	};
-
-	tImageAVIF avif;
-	for (const char* base : kImages)
-	{
-		tString name = tString(base) + ".avif";
-		tRequire(tSystem::tFileExists(name));
-		tPrintf("AVIF Load %s\n", name.Chr());
-		avif.Load(name);
-		tRequire(avif.IsValid());
-		int width = avif.GetWidth();
-		int height = avif.GetHeight();
-		tPixel4b* pixels = avif.GetPixels();
-		tRequire(pixels);
-
-		tImageTGA tga(avif.StealPixels(), width, height, true);
-		tRequire(tga.IsValid());
-		tga.Save("Δ" + tString(base) + "_Decoded.tga");
-	}
-
-	// Lossless orientation transforms (rotate / flip) for AVIF work identically to HEIC: the 'irot' / 'imir'
-	// item-property metadata is rewritten (the compressed image data is never touched). For every image, apply
-	// all 8 D4 orientations, save the rewritten-orientation container (Greek-Delta prefix), reload it, and
-	// require only that it is valid with the expected dimensions (we no longer compare individual pixels).
-	const HEIFTransform kAll[] =
-	{
-		HEIFTransform::Identity,
-		HEIFTransform::Rotate90CW,
-		HEIFTransform::Rotate90ACW,
-		HEIFTransform::Rotate180,
-		HEIFTransform::FlipH,
-		HEIFTransform::FlipV,
-		HEIFTransform::FlipMainDiag,
-		HEIFTransform::FlipAntiDiag,
-	};
-	const char* kNames[8] = { "Identity", "Rotate90CW", "Rotate90ACW", "Rotate180", "FlipH", "FlipV", "FlipMainDiag", "FlipAntiDiag" };
-	const int kNum = int(sizeof(kAll) / sizeof(kAll[0]));
-
-	for (const char* base : kImages)
-	{
-		tString src = tString(base) + ".avif";
-		tRequire(tSystem::tFileExists(src));
-
-		// Source dimensions (decoded) so we can compute each transform's expected output dimensions.
-		tImageAVIF probe(src);
-		tRequire(probe.IsValid());
-		const int sw = probe.GetWidth();
-		const int sh = probe.GetHeight();
-
-		for (int i = 0; i < kNum; i++)
-		{
-			// The four transforms that rotate by 90/270 degrees or flip across a diagonal swap width and height;
-			// the other four (identity, 180, horizontal flip, vertical flip) keep them.
-			const bool swapDims = (kAll[i] == HEIFTransform::Rotate90CW) || (kAll[i] == HEIFTransform::Rotate90ACW)
-				|| (kAll[i] == HEIFTransform::FlipMainDiag) || (kAll[i] == HEIFTransform::FlipAntiDiag);
-			const int ew = swapDims ? sh : sw;
-			const int eh = swapDims ? sw : sh;
-
-			// Load the container without decoding, apply the lossless transform in memory, then save the
-			// rewritten-orientation container to disk (kept on disk for manual inspection).
-			tImageAVIF::LoadParams params;
-			params.Flags = tImageAVIF::LoadFlag_NoDecode;
-			tImageAVIF work;
-			tRequire(work.Load(src, params));
-			tRequire(work.LosslessTransform(kAll[i]));
-			tString outName = tString("Δ") + base + "_" + kNames[i] + ".avif";
-			tSystem::tDeleteFile(outName, true, false);
-			tRequire(work.Save(outName));
-			tRequire(tSystem::tFileExists(outName));
-
-			// Reload the saved container (this decodes it) and verify it is valid with the expected dimensions.
-			tImageAVIF out(outName);
-			tRequire(out.IsValid());
-			tRequire(out.GetWidth() == ew);
-			tRequire(out.GetHeight() == eh);
-			tPrintf("AVIF %s: %dx%d -> %dx%d (expected %dx%d) OK\n", kNames[i], sw, sh, out.GetWidth(), out.GetHeight(), ew, eh);
-		}
-	}
-
-	// AVIF && move-Load. The source array is consumed (cleared) on success.
-	tArray<uint8> avifMove;
-	tRequire(tSystem::tLoadFile("ParisIcc.avif", avifMove));
-	tImageAVIF imgAVIFMove;
-	tRequire(imgAVIFMove.Load(tStd::rVal(avifMove)));
-	tRequire(avifMove.GetNumElements() == 0);
+	ImageHEIFHelper::FlipTriple<tImageHEIC>("TacentTestPattern.heic", HEIFTransform::FlipH, unitNameLocal);
+	ImageHEIFHelper::FlipTriple<tImageHEIC>("TacentTestPattern.heic", HEIFTransform::FlipV, unitNameLocal);
 
 	tImageRestoreDir();
 }

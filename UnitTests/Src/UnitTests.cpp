@@ -186,9 +186,9 @@ int main(int argc, char** argv)
 //ok	tTest(ImageMipmap);
 //ok	tTest(ImageFilter);
 //ok	tTest(ImageMultiFrame);
-	tTest(ImageGradient);
+//ok	tTest(ImageGradient);
 //ok	tTest(ImageTIFF);
-	tTest(ImagePNG);
+//ok	tTest(ImagePNG);
 	tTest(ImageAVIF);
 	tTest(ImageHEIC);
 	tTest(ImageHEICRotatePixelVerify);
@@ -234,7 +234,7 @@ int main(int argc, char** argv)
 //ok	tTest(SmallFloat);
 
 	// Math tests.
-//ok	tTest(Fundamentals);
+	tTest(Fundamentals);
 //ok	tTest(Interval);
 //ok	tTest(Spline);
 //ok	tTest(Random);
@@ -268,10 +268,10 @@ int main(int argc, char** argv)
 
 	// Image tests.
 	#if !defined(ARCHITECTURE_ARM32) && !defined(ARCHITECTURE_ARM64)
-//h	tTest(ImageLoad);
+//ok	tTest(ImageLoad);
 //ok	tTest(ImageSave);
 //ok	tTest(ImageTexture);
-//h	tTest(ImagePicture);
+//ok	tTest(ImagePicture);
 //ok	tTest(ImageQuantize);
 //ok	tTest(ImagePalette);
 //ok	tTest(ImageMetaData);
@@ -286,12 +286,9 @@ int main(int argc, char** argv)
 //ok	tTest(ImageMultiFrame);
 //ok	tTest(ImageGradient);
 //ok	tTest(ImageTIFF)
-	tTest(ImagePNG);
-	// tTest(ImageAVIF);
-	// tTest(ImageHEIC);
-	// tTest(ImageFlipDouble);
-	// tTest(ImageFlipTriple);
-	// tTest(ImageHEICRotatePixelVerify);
+//ok	tTest(ImagePNG);
+	tTest(ImageAVIF);
+	tTest(ImageHEIC);
 	// tTest(ImageJXL);
 	// tTest(ImageHDR);
 	// tTest(ImageSVG);

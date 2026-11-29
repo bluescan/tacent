@@ -37,11 +37,8 @@ namespace tUnitTest
 	tTestUnit(ImageGradient);
 	tTestUnit(ImageTIFF);
 	tTestUnit(ImagePNG);
-	tTestUnit(ImageHEIC);
-	tTestUnit(ImageHEICRotatePixelVerify);
-	tTestUnit(ImageFlipDouble);
-	tTestUnit(ImageFlipTriple);
 	tTestUnit(ImageAVIF);
+	tTestUnit(ImageHEIC);
 	tTestUnit(ImageJXL);
 	tTestUnit(ImageHDR);
 	tTestUnit(ImageSVG);
