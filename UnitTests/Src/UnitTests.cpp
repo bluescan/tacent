@@ -189,12 +189,10 @@ int main(int argc, char** argv)
 //ok	tTest(ImageGradient);
 //ok	tTest(ImageTIFF);
 //ok	tTest(ImagePNG);
-	tTest(ImageAVIF);
-	tTest(ImageHEIC);
-	tTest(ImageHEICRotatePixelVerify);
-	tTest(ImageFlipDouble);
-	tTest(ImageFlipTriple);
-	tTest(ImageJXL);
+//ok	tTest(ImageAVIF);
+//ok	tTest(ImageHEIC);
+//ok	tTest(ImageJXL);
+	tTest(ImageHDR);
 	tTest(ImageSVG);
 	tTest(ImageDDS);
 	tTest(ImageKTX1);
@@ -234,7 +232,7 @@ int main(int argc, char** argv)
 //ok	tTest(SmallFloat);
 
 	// Math tests.
-	tTest(Fundamentals);
+//ok	tTest(Fundamentals);
 //ok	tTest(Interval);
 //ok	tTest(Spline);
 //ok	tTest(Random);
@@ -287,9 +285,9 @@ int main(int argc, char** argv)
 //ok	tTest(ImageGradient);
 //ok	tTest(ImageTIFF)
 //ok	tTest(ImagePNG);
-	tTest(ImageAVIF);
-	tTest(ImageHEIC);
-	// tTest(ImageJXL);
+//ok	tTest(ImageAVIF);
+//ok	tTest(ImageHEIC);
+	tTest(ImageJXL);
 	// tTest(ImageHDR);
 	// tTest(ImageSVG);
 	// tTest(ImageDDS);

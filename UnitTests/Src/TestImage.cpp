@@ -2615,33 +2615,34 @@ tTestUnit(ImageJXL)
 	tImageSubDir("Type_JXL/");
 
 	// tImageJXL can only load, so we verify integrity by saving each loaded file as a TGA for visual inspection.
-	// A bad file or a failed load will cause a tRequire failure above.
-	tList<tStringItem> files;
-	tSystem::tFindFiles(files, "", tSystem::tExtensions(tSystem::tFileType::JXL));
-	tRequire(files.First());
+	const char* files[] =
+	{
+		"TimeTravel.jxl",
+		"Waterfall.jxl",
+		"Dice.jxl",
+		"Icos4D.jxl"
+	};
 
 	tImageJXL jxl;
-	for (tStringItem* file = files.First(); file; file = file->Next())
+	for (const char* file : files)
 	{
-		tPrintf("JXL Load %s\n", file->Chr());
-		jxl.Load(*file);
+		tPrintf("JXL Load %s\n", file);
+		jxl.Load(file);
 		tRequire(jxl.IsValid());
 
 		// Verify the decoded frame count. Icos4D.jxl was derived from Icos4D.gif, so it must decode to more than one
 		// frame (that is the point of the animation support). The other test assets are stills and must decode to one.
-		tString base = tSystem::tGetFileBaseName(*file);
+		tString base = tSystem::tGetFileBaseName(file);
 		int numFrames = jxl.GetNumFrames();
 		tRequire(numFrames >= 1);
 		tPrintf("JXL %s frames=%d first=%dx%d\n", base.Chr(), numFrames, jxl.GetWidth(), jxl.GetHeight());
-		if (base.IsEqualCI("Icos4D"))
+		if (base == "Icos4D")
 			tRequire(numFrames >= 2);
-		else if (base.IsEqualCI("Dice"))
-			tRequire(numFrames == 1);
-		else if (base.IsEqualCI("TimeTravel"))
+		else
 			tRequire(numFrames == 1);
 
 		// An animation should carry a duration (in seconds) on at least one of its frames.
-		if (base.IsEqualCI("Icos4D"))
+		if (base == "Icos4D")
 		{
 			int framesWithDuration = 0;
 			for (int i = 0; i < numFrames; i++)
@@ -2657,44 +2658,40 @@ tTestUnit(ImageJXL)
 		// Round-trip: re-encode the frames we just decoded (lossless), decode them again, and compare pixel-for-pixel.
 		// This validates tImageJXL::Save against the loader for both a still image and an animation, including alpha
 		// and per-frame durations.
+		tRequire((jxl.GetWidth() > 0) && (jxl.GetHeight() > 0));
+
+		// Copy each decoded frame so that jxl stays intact (its pixels are stolen for the TGA save below).
+		tList<tFrame> saveFrames;
+		for (int i = 0; i < numFrames; i++)
 		{
-			tRequire(jxl.GetWidth() > 0 && jxl.GetHeight() > 0);
+			tFrame* saveFrame = jxl.GetFrame(i);
+			tRequire(saveFrame);
+			saveFrames.Append(new tFrame(*saveFrame));
+		}
+		tImageJXL toSave(saveFrames, true);
+		tRequire(toSave.IsValid());
 
-			// Copy each decoded frame so that jxl stays intact (its pixels are stolen for the TGA save below).
-			tList<tFrame> saveFrames;
-			for (int i = 0; i < numFrames; i++)
-			{
-				tFrame* saveFrame = jxl.GetFrame(i);
-				tRequire(saveFrame);
-				saveFrames.Append(new tFrame(*saveFrame));
-			}
-			tImageJXL toSave(saveFrames, true);
-			tRequire(toSave.IsValid());
+		tImageJXL::SaveParams saveParams;
+		saveParams.Lossless = true;
+		SetSaveName(tString("ω") + tString(file));
+		tRequire(toSave.Save(saveName, saveParams));
 
-			tImageJXL::SaveParams saveParams;
-			saveParams.Lossless = true;
-			tString rtFile = "Written_RT_" + base + ".jxl";
-			tRequire(toSave.Save(rtFile, saveParams));
-			tRequire(tSystem::tFileExists(rtFile));
+		tImageJXL reloaded(saveName);
+		tRequire(reloaded.IsValid());
+		tRequire(reloaded.GetNumFrames() == numFrames);
+		tRequire((reloaded.GetWidth() == jxl.GetWidth()) && (reloaded.GetHeight() == jxl.GetHeight()));
 
-			tImageJXL reloaded(rtFile);
-			tRequire(reloaded.IsValid());
-			tRequire(reloaded.GetNumFrames() == numFrames);
-			tRequire(reloaded.GetWidth() == jxl.GetWidth() && reloaded.GetHeight() == jxl.GetHeight());
-
-			// Every reloaded frame must match the corresponding original frame exactly (lossless round-trip), and a
-			// frame that had a duration must still have one.
-			for (int i = 0; i < numFrames; i++)
-			{
-				tFrame* of = jxl.GetFrame(i);
-				tFrame* rf = reloaded.GetFrame(i);
-				tRequire(of && rf);
-				tRequire(of->Width == rf->Width && of->Height == rf->Height);
-				tRequire(of->Pixels && rf->Pixels);
-				tRequire(tStd::tMemcmp(of->Pixels, rf->Pixels, of->Width*of->Height*(int)sizeof(tPixel4b)) == 0);
-				if (of->Duration > 0.0f)
-					tRequire(rf->Duration > 0.0f);
-			}
+		// Every reloaded frame must match the corresponding original frame exactly (lossless round-trip).
+		// Additionally, the frame durations should match.
+		for (int i = 0; i < numFrames; i++)
+		{
+			tFrame* of = jxl.GetFrame(i);
+			tFrame* rf = reloaded.GetFrame(i);
+			tRequire(of && rf);
+			tRequire((of->Width == rf->Width) && (of->Height == rf->Height));
+			tRequire(of->Pixels && rf->Pixels);
+			tRequire(tStd::tMemcmp(of->Pixels, rf->Pixels, of->Width*of->Height*(int)sizeof(tPixel4b)) == 0);
+			tRequire(tMath::tApproxEqual(of->Duration, rf->Duration));
 		}
 
 		int width = jxl.GetWidth();
@@ -2704,7 +2701,8 @@ tTestUnit(ImageJXL)
 
 		tImageTGA tga(jxl.StealPixels(), width, height, true);
 		tRequire(tga.IsValid());
-		tga.Save("Written_" + tSystem::tGetFileBaseName(*file) + ".tga");
+		SetSaveName(tString("ω") + tSystem::tGetFileBaseName(file) + ".tga");
+		tga.Save(saveName);
 	}
 
 	tImageRestoreDir();
