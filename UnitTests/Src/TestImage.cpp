@@ -2816,71 +2816,68 @@ tTestUnit(ImageSVG)
 	tRequire(svg.IsValid());
 	int width = svg.GetWidth();
 	int height = svg.GetHeight();
-	tPrintf("Loaded Ghostscript_Tiger.svg at %dx%d\n", width, height);
-	tRequire(width > 0);
-	tRequire(height > 0);
+	tRequire((width > 0) && (height > 0));
 	tRequire(svg.GetPixelFormatSrc() == tPixelFormat::R8G8B8A8);
+	tPrintf("Loaded Ghostscript_Tiger.svg at %dx%d\n", width, height);
 	tPixel4b* pixels = svg.GetPixels();
-	tRequire(pixels);
 
 	// Save the rasterized result for visual inspection.
 	tImageTGA tga(svg.StealPixels(), width, height, true);
 	tRequire(tga.IsValid());
-	tga.Save("Written_Ghostscript_Tiger.tga");
+	SetSaveName("ωGhostscript_Tiger.tga");
+	tga.Save(saveName);
 
-	// Load with an explicit target size: DimensionMode_Width makes Dimension the target width in pixels (the SVG is 1:1 here, so this lands on 128 x 128).
+	// Load with an explicit target size: DimensionMode_Width makes Dimension the target width in pixels. The SVG is 1:1
+	// here, so this lands on 128 x 128.
 	tImageSVG::LoadParams params;
-	params.Mode	= tImageSVG::DimensionMode_Width;		// Dimension is the target width in pixels; the height follows from the aspect ratio.
+
+	// Dimension is the target width in pixels; the height follows from the aspect ratio.
+	params.Mode	= tImageSVG::DimensionMode_Width;
 	params.Dimension = 128;
-	tImageSVG svgScaled;
-	tRequire(svgScaled.Load("Ghostscript_Tiger.svg", params));
+	tImageSVG svgScaled("Ghostscript_Tiger.svg", params);
 	tRequire(svgScaled.IsValid());
 	int scaledW = svgScaled.GetWidth();
 	int scaledH = svgScaled.GetHeight();
 	tPrintf("Loaded Ghostscript_Tiger.svg scaled to %dx%d\n", scaledW, scaledH);
-	tRequire(scaledW > 0);
-	tRequire(scaledH > 0);
-	tRequire(scaledW <= 128);
-	tRequire(scaledH <= 128);
-	tGoal(scaledW == 128 || scaledH == 128);	// Width mode targets exactly 128 wide (1:1 aspect here, so both dims come out 128).
+	tRequire((scaledW > 0) && (scaledH > 0) && (scaledW <= 128) && (scaledH <= 128));
+
+	// Width mode targets exactly 128 wide. Since 1:1 aspect here both dims come out 128.
+	tGoal((scaledW == 128) || (scaledH == 128));
 
 	// Save the scaled result for visual inspection.
 	tImageTGA tgaScaled(svgScaled.StealPixels(), scaledW, scaledH, true);
 	tRequire(tgaScaled.IsValid());
-	tgaScaled.Save("Written_Ghostscript_Tiger_128.tga");
+	SetSaveName("ωGhostscript_Tiger_128.tga");
+	tgaScaled.Save(saveName);
 
 	// DimensionMode_Height: Dimension is the target height in pixels, with the width derived from the aspect ratio.
 	tImageSVG::LoadParams heightParams;
 	heightParams.Mode = tImageSVG::DimensionMode_Height;
 	heightParams.Dimension = 64;
 	tImageSVG svgH;
-	tRequire(svgH.Load("Ghostscript_Tiger.svg", heightParams));
+	svgH.Load("Ghostscript_Tiger.svg", heightParams);
 	tRequire(svgH.IsValid());
-	tRequire(svgH.GetWidth() == 64);
-	tRequire(svgH.GetHeight() == 64);
+	tRequire((svgH.GetWidth() == 64) && (svgH.GetHeight() == 64));
 
-	// A non-positive Dimension in Width / Height mode must fall back to the SVG's intrinsic (native) size, exactly
-	// like DimensionMode_Auto.
+	// A non-positive Dimension in Width / Height mode must fall back to the SVG's intrinsic (native) size, exactly like
+	// DimensionMode_Auto.
 	tImageSVG::LoadParams fallbackParams;
 	fallbackParams.Mode = tImageSVG::DimensionMode_Width;
 	fallbackParams.Dimension = 0;
 	tImageSVG svgFallback;
-	tRequire(svgFallback.Load("Ghostscript_Tiger.svg", fallbackParams));
+	svgFallback.Load("Ghostscript_Tiger.svg", fallbackParams);
 	tRequire(svgFallback.IsValid());
-	tRequire(svgFallback.GetWidth() == width);
-	tRequire(svgFallback.GetHeight() == height);
+	tRequire((svgFallback.GetWidth() == width) && (svgFallback.GetHeight() == height));
 
 	// Load with a solid background colour: transparency is flattened so every pixel must end up fully opaque.
 	tImageSVG::LoadParams bgParams;
-	bgParams.BackgroundColor = tColour4b(0, 255, 0, 255);	// Opaque green.
-	tImageSVG svgBG;
-	tRequire(svgBG.Load("Ghostscript_Tiger.svg", bgParams));
+	bgParams.BackgroundColor = tColour4b(0, 255, 0, 255);		// Opaque green.
+	tImageSVG svgBG("Ghostscript_Tiger.svg", bgParams);
 	tRequire(svgBG.IsValid());
 	int bgW = svgBG.GetWidth();
 	int bgH = svgBG.GetHeight();
+	tRequire((bgW > 0) && (bgH > 0));
 	tPixel4b* bgPixels = svgBG.GetPixels();
-	tRequire(bgPixels);
-	tRequire(bgW > 0 && bgH > 0);
 
 	// Every pixel must now be fully opaque.
 	bool allOpaque = true;
@@ -2897,7 +2894,8 @@ tTestUnit(ImageSVG)
 	// Save the flattened result for visual inspection.
 	tImageTGA tgaBG(svgBG.StealPixels(), bgW, bgH, true);
 	tRequire(tgaBG.IsValid());
-	tgaBG.Save("Written_Ghostscript_Tiger_GreenBG.tga");
+	SetSaveName("ωGhostscript_Tiger_GreenBG.tga");
+	tgaBG.Save(saveName);
 
 	// An SVG carrying embedded XMP metadata must populate MetaData. The x:xmpmeta element lives inside the <metadata>
 	// element, and TinyEXIF maps the XMP properties onto tags (xmp:CreatorTool -> Software, xmp:CreateDate ->
@@ -2905,29 +2903,31 @@ tTestUnit(ImageSVG)
 	// dc:format -> Format). The title, creator, and usage terms are RDF-wrapped (<rdf:Alt><rdf:li>), which exercises the
 	// rdf:li fallback; asserting the concrete values proves the x:xmpmeta extraction path actually parsed data, rather
 	// than merely leaving a non-empty container.
-	tImageSVG svgMeta;
-	tRequire(svgMeta.Load("MetaData_XMP.svg"));
-	tRequire(svgMeta.IsValid());
-	tRequire(svgMeta.MetaData.IsValid());
-	tMetaData& svgMetaTags = svgMeta.MetaData;
-	tRequire(svgMetaTags[tMetaTag::Software].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Software].String == "AI Assistant Sample Generator");
-	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].IsValid());
-	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].String == "2026-09-14 17:15:00");
-	tRequire(svgMetaTags[tMetaTag::Description].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Description].String == "Test SVG with Embedded XMP Metadata");
-	tRequire(svgMetaTags[tMetaTag::Copyright].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Copyright].String == "Creative Commons CC0 1.0 Universal");
-	tRequire(svgMetaTags[tMetaTag::Artist].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Artist].String == "AI Assistant");
-	tRequire(svgMetaTags[tMetaTag::Format].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Format].String == "image/svg+xml");
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Software);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::DateTimeOrig);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Description);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Copyright);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Artist);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Format);
+	tImageChangeDir("MetaData/SVG/");
+	tImageSVG svgWithMeta("MetaData_XMP.svg");
+	tRequire(svgWithMeta.IsValid());
+	tRequire(svgWithMeta.MetaData.IsValid());
+	tMetaData& metaData = svgWithMeta.MetaData;
+
+	tRequire(metaData[tMetaTag::Software].IsValid());
+	tRequire(metaData[tMetaTag::Software].String == "AI Assistant Sample Generator");
+	tRequire(metaData[tMetaTag::DateTimeOrig].IsValid());
+	tRequire(metaData[tMetaTag::DateTimeOrig].String == "2026-09-14 17:15:00");
+	tRequire(metaData[tMetaTag::Description].IsValid());
+	tRequire(metaData[tMetaTag::Description].String == "Test SVG with Embedded XMP Metadata");
+	tRequire(metaData[tMetaTag::Copyright].IsValid());
+	tRequire(metaData[tMetaTag::Copyright].String == "Creative Commons CC0 1.0 Universal");
+	tRequire(metaData[tMetaTag::Artist].IsValid());
+	tRequire(metaData[tMetaTag::Artist].String == "AI Assistant");
+	tRequire(metaData[tMetaTag::Format].IsValid());
+	tRequire(metaData[tMetaTag::Format].String == "image/svg+xml");
+
+	PrintMetaDataTag(metaData, tMetaTag::Software);
+	PrintMetaDataTag(metaData, tMetaTag::DateTimeOrig);
+	PrintMetaDataTag(metaData, tMetaTag::Description);
+	PrintMetaDataTag(metaData, tMetaTag::Copyright);
+	PrintMetaDataTag(metaData, tMetaTag::Artist);
+	PrintMetaDataTag(metaData, tMetaTag::Format);
 
 	// Ghostscript_Tiger.svg carries no XMP at all; it must still load fine with an empty MetaData member.
 	tRequire(!svg.MetaData.IsValid());
@@ -2938,6 +2938,7 @@ tTestUnit(ImageSVG)
 	tRequire(!svgMissing.IsValid());
 
 	// SVG && move-Load. The source array is consumed (cleared) on success.
+	tImageChangeDir("Type_SVG/");
 	tArray<uint8> svgMove;
 	tRequire(tSystem::tLoadFile("Ghostscript_Tiger.svg", svgMove));
 	tImageSVG imgSVGMove;

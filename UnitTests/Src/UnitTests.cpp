@@ -288,8 +288,8 @@ int main(int argc, char** argv)
 //ok	tTest(ImageAVIF);
 //ok	tTest(ImageHEIC);
 //ok	tTest(ImageJXL);
-	tTest(ImageHDR);
-	// tTest(ImageSVG);
+//ok	tTest(ImageHDR);
+	tTest(ImageSVG);
 	// tTest(ImageDDS);
 	// tTest(ImageKTX1);
 	// tTest(ImageKTX2);
