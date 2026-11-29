@@ -2733,61 +2733,216 @@ tTestUnit(ImageHDR)
 		return count;
 	};
 
-	const char* atrium = "MpiAtrium3.hdr";
-	const char* forest = "ForestPath.hdr";
+	const char* atriumFile = "MpiAtrium3.hdr";
+	const char* forestFile = "ForestPath.rgbe";
 
-	// 1. Default load. LoadFlags_Default is AutoExposureMean, so the mean is driven to 18% grey. It must be valid and
-	//    produce a decodable, non-degenerate image.
-	tImageHDR def;
-	tRequire(def.Load(atrium));
+	// Default load. LoadFlags_Default is AutoExposureMean so the mean is driven to 18% grey. It must be valid and
+	// produce a decodable, non-degenerate image.
+	tImageHDR def(atriumFile);
 	tRequire(def.IsValid());
-	tRequire(def.GetWidth() > 0 && def.GetHeight() > 0);
-	tRequire(def.GetPixels() != nullptr);
-	int n = def.GetWidth()*def.GetHeight();
-	tPrintf("HDR %s %dx%d  default(mean)  mean=%d  clipped=%d\n", atrium, def.GetWidth(), def.GetHeight(),
-			MeanBrightness(def.GetPixels(), n), CountClippedWhite(def.GetPixels(), n));
+	int numPixels = def.GetWidth() * def.GetHeight();
+	tPrintf
+	(
+		"HDR %s %dx%d  default(mean)  mean=%d  clipped=%d\n", atriumFile, def.GetWidth(), def.GetHeight(),
+		MeanBrightness(def.GetPixels(), numPixels), CountClippedWhite(def.GetPixels(), numPixels)
+	);
 
-	// 2. Manual exposure (no AutoExposure flag): Exposure is in stops (2^Exposure). Brighter can never be darker than
-	//    darker (per-pixel brightness is monotonic in exposure), and for real content the two should actually differ.
-	{
-		tImageHDR bright, dark;
-		tImageHDR::LoadParams brightParams, darkParams;
-		brightParams.Flags = 0; brightParams.Exposure = +4;
-		darkParams.Flags = 0; darkParams.Exposure = -4;
-		tRequire(bright.Load(atrium, brightParams));
-		tRequire(dark.Load(atrium, darkParams));
-		tRequire(bright.IsValid() && dark.IsValid());
-		int brightMean = MeanBrightness(bright.GetPixels(), bright.GetWidth()*bright.GetHeight());
-		int darkMean = MeanBrightness(dark.GetPixels(), dark.GetWidth()*dark.GetHeight());
-		tPrintf("HDR %s  manual +4 stops mean=%d ; -4 stops mean=%d\n", atrium, brightMean, darkMean);
-		tRequire(brightMean >= darkMean);
-		tGoal(brightMean > darkMean);
-	}
+	// Manual exposure. Exposure is in stops (2^Exposure). Brighter can never be darker than darker (per-pixel
+	// brightness is monotonic in exposure), and for real content the two should differ.
+	tImageHDR::LoadParams	brightParams;
+	brightParams.Flags		= 0;
+	brightParams.Exposure	= +4;
+	tImageHDR bright(atriumFile, brightParams);
 
-	// 3. Auto-exposure must actually be applied. For an overexposed fixture the Mean (darken to 18% grey) decode must
-	//    clip no more white than a plain exposure-0 decode, and typically less. White (darken-only) must also load and
-	//    never brighten, so it should not clip more than the bidirectional Mean mode.
+	tImageHDR::LoadParams	darkParams;
+	darkParams.Flags		= 0;
+	darkParams.Exposure		= -4;
+	tImageHDR dark(atriumFile, darkParams);
+
+	tRequire(bright.IsValid() && dark.IsValid());
+	int brightMean			= MeanBrightness(bright.GetPixels(),	bright.GetWidth()*bright.GetHeight());
+	int darkMean			= MeanBrightness(dark.GetPixels(),		dark.GetWidth()*dark.GetHeight());
+	tPrintf("HDR %s  manual +4 stops mean=%d ; -4 stops mean=%d\n", atriumFile, brightMean, darkMean);
+	tRequire(brightMean >= darkMean);
+	tGoal(brightMean > darkMean);
+
+	// Auto-exposure must actually be applied. For an overexposed fixture the Mean (darken to 18% grey) decode must clip
+	// no more white than a plain exposure-0 decode, and typically less. White (darken-only) must also load and never
+	// brighten, so it should not clip more than the bidirectional Mean mode.
+	tImageHDR::LoadParams normParams;
+	normParams.Flags	= 0;
+	normParams.Exposure	= 0;
+	tImageHDR norm(forestFile, normParams);
+
+	tImageHDR::LoadParams meanParams;
+	meanParams.Flags	= 0 | tImageHDR::LoadFlag_AutoExposureMean;
+	tImageHDR meanAuto(forestFile, meanParams);
+
+	tImageHDR::LoadParams witeParams;
+	witeParams.Flags	= 0 | tImageHDR::LoadFlag_AutoExposureWhite;
+	tImageHDR witeAuto(forestFile, witeParams);
+
+	tRequire(norm.IsValid() && meanAuto.IsValid() && witeAuto.IsValid());
+	numPixels			= norm.GetWidth() * norm.GetHeight();
+
+	int normClipped		= CountClippedWhite(norm.GetPixels(), numPixels);
+	int meanClipped		= CountClippedWhite(meanAuto.GetPixels(), numPixels);
+	int witeClipped		= CountClippedWhite(witeAuto.GetPixels(), numPixels);
+	tPrintf
+	(
+		"HDR %s %dx%d  clipped-white  norm=%d  meanAuto=%d  witeAuto=%d\n", forestFile,
+		norm.GetWidth(), norm.GetHeight(), normClipped, meanClipped, witeClipped
+	);
+
+	tRequire((normClipped >= 0) && (meanClipped >= 0) && (witeClipped >= 0));
+	tGoal(normClipped > 0);				// A bright fixture should clip something at exposure 0.
+	tGoal(meanClipped < normClipped);	// Auto-exposure darkens the overexposed fixture, reducing white-out.
+	tGoal(witeClipped <= meanClipped);	// Darken-only never brightens, so it should not add white-out.
+
+	tImageRestoreDir();
+}
+
+
+tTestUnit(ImageSVG)
+{
+	tImageSubDir("Type_SVG/");
+
+	// tImageSVG is load-only, so we verify by rasterizing the SVG and saving the result as a TGA for visual inspection.
+	tPrintf("Testing SVG Loading\n\n");
+
+	// Basic load at the SVG's native (intrinsic) size.
+	tImageSVG svg;
+	tRequire(svg.Load("Ghostscript_Tiger.svg"));
+	tRequire(svg.IsValid());
+	int width = svg.GetWidth();
+	int height = svg.GetHeight();
+	tPrintf("Loaded Ghostscript_Tiger.svg at %dx%d\n", width, height);
+	tRequire(width > 0);
+	tRequire(height > 0);
+	tRequire(svg.GetPixelFormatSrc() == tPixelFormat::R8G8B8A8);
+	tPixel4b* pixels = svg.GetPixels();
+	tRequire(pixels);
+
+	// Save the rasterized result for visual inspection.
+	tImageTGA tga(svg.StealPixels(), width, height, true);
+	tRequire(tga.IsValid());
+	tga.Save("Written_Ghostscript_Tiger.tga");
+
+	// Load with an explicit target size: DimensionMode_Width makes Dimension the target width in pixels (the SVG is 1:1 here, so this lands on 128 x 128).
+	tImageSVG::LoadParams params;
+	params.Mode	= tImageSVG::DimensionMode_Width;		// Dimension is the target width in pixels; the height follows from the aspect ratio.
+	params.Dimension = 128;
+	tImageSVG svgScaled;
+	tRequire(svgScaled.Load("Ghostscript_Tiger.svg", params));
+	tRequire(svgScaled.IsValid());
+	int scaledW = svgScaled.GetWidth();
+	int scaledH = svgScaled.GetHeight();
+	tPrintf("Loaded Ghostscript_Tiger.svg scaled to %dx%d\n", scaledW, scaledH);
+	tRequire(scaledW > 0);
+	tRequire(scaledH > 0);
+	tRequire(scaledW <= 128);
+	tRequire(scaledH <= 128);
+	tGoal(scaledW == 128 || scaledH == 128);	// Width mode targets exactly 128 wide (1:1 aspect here, so both dims come out 128).
+
+	// Save the scaled result for visual inspection.
+	tImageTGA tgaScaled(svgScaled.StealPixels(), scaledW, scaledH, true);
+	tRequire(tgaScaled.IsValid());
+	tgaScaled.Save("Written_Ghostscript_Tiger_128.tga");
+
+	// DimensionMode_Height: Dimension is the target height in pixels, with the width derived from the aspect ratio.
+	tImageSVG::LoadParams heightParams;
+	heightParams.Mode = tImageSVG::DimensionMode_Height;
+	heightParams.Dimension = 64;
+	tImageSVG svgH;
+	tRequire(svgH.Load("Ghostscript_Tiger.svg", heightParams));
+	tRequire(svgH.IsValid());
+	tRequire(svgH.GetWidth() == 64);
+	tRequire(svgH.GetHeight() == 64);
+
+	// A non-positive Dimension in Width / Height mode must fall back to the SVG's intrinsic (native) size, exactly
+	// like DimensionMode_Auto.
+	tImageSVG::LoadParams fallbackParams;
+	fallbackParams.Mode = tImageSVG::DimensionMode_Width;
+	fallbackParams.Dimension = 0;
+	tImageSVG svgFallback;
+	tRequire(svgFallback.Load("Ghostscript_Tiger.svg", fallbackParams));
+	tRequire(svgFallback.IsValid());
+	tRequire(svgFallback.GetWidth() == width);
+	tRequire(svgFallback.GetHeight() == height);
+
+	// Load with a solid background colour: transparency is flattened so every pixel must end up fully opaque.
+	tImageSVG::LoadParams bgParams;
+	bgParams.BackgroundColor = tColour4b(0, 255, 0, 255);	// Opaque green.
+	tImageSVG svgBG;
+	tRequire(svgBG.Load("Ghostscript_Tiger.svg", bgParams));
+	tRequire(svgBG.IsValid());
+	int bgW = svgBG.GetWidth();
+	int bgH = svgBG.GetHeight();
+	tPixel4b* bgPixels = svgBG.GetPixels();
+	tRequire(bgPixels);
+	tRequire(bgW > 0 && bgH > 0);
+
+	// Every pixel must now be fully opaque.
+	bool allOpaque = true;
+	for (int i = 0; i < bgW * bgH; i++)
 	{
-		tImageHDR plain, meanAE, whiteAE;
-		tImageHDR::LoadParams plainParams, meanParams, whiteParams;
-		plainParams.Flags = 0; plainParams.Exposure = 0;
-		meanParams.Flags = tImageHDR::LoadFlag_AutoExposureMean;
-		whiteParams.Flags = tImageHDR::LoadFlag_AutoExposureWhite;
-		tRequire(plain.Load(forest, plainParams));
-		tRequire(meanAE.Load(forest, meanParams));
-		tRequire(whiteAE.Load(forest, whiteParams));
-		tRequire(plain.IsValid() && meanAE.IsValid() && whiteAE.IsValid());
-		int fn = plain.GetWidth()*plain.GetHeight();
-		int plainClipped = CountClippedWhite(plain.GetPixels(), fn);
-		int meanClipped = CountClippedWhite(meanAE.GetPixels(), fn);
-		int whiteClipped = CountClippedWhite(whiteAE.GetPixels(), fn);
-		tPrintf("HDR %s %dx%d  clipped-white  plain=%d  meanAE=%d  whiteAE=%d\n", forest,
-				plain.GetWidth(), plain.GetHeight(), plainClipped, meanClipped, whiteClipped);
-		tRequire(plainClipped >= 0 && meanClipped >= 0 && whiteClipped >= 0);
-		tGoal(plainClipped > 0);            // a bright fixture should clip something at exposure 0
-		tGoal(meanClipped < plainClipped);  // auto-exposure darkens the overexposed fixture, reducing white-out
-		tGoal(whiteClipped <= meanClipped); // darken-only never brightens, so it should not add white-out
+		if (bgPixels[i].A != 255)
+		{
+			allOpaque = false;
+			break;
+		}
 	}
+	tRequire(allOpaque);
+
+	// Save the flattened result for visual inspection.
+	tImageTGA tgaBG(svgBG.StealPixels(), bgW, bgH, true);
+	tRequire(tgaBG.IsValid());
+	tgaBG.Save("Written_Ghostscript_Tiger_GreenBG.tga");
+
+	// An SVG carrying embedded XMP metadata must populate MetaData. The x:xmpmeta element lives inside the <metadata>
+	// element, and TinyEXIF maps the XMP properties onto tags (xmp:CreatorTool -> Software, xmp:CreateDate ->
+	// DateTimeOrig, xmpRights:UsageTerms -> Copyright, dc:title -> Description, dc:creator -> Artist,
+	// dc:format -> Format). The title, creator, and usage terms are RDF-wrapped (<rdf:Alt><rdf:li>), which exercises the
+	// rdf:li fallback; asserting the concrete values proves the x:xmpmeta extraction path actually parsed data, rather
+	// than merely leaving a non-empty container.
+	tImageSVG svgMeta;
+	tRequire(svgMeta.Load("MetaData_XMP.svg"));
+	tRequire(svgMeta.IsValid());
+	tRequire(svgMeta.MetaData.IsValid());
+	tMetaData& svgMetaTags = svgMeta.MetaData;
+	tRequire(svgMetaTags[tMetaTag::Software].IsValid());
+	tRequire(svgMetaTags[tMetaTag::Software].String == "AI Assistant Sample Generator");
+	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].IsValid());
+	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].String == "2026-09-14 17:15:00");
+	tRequire(svgMetaTags[tMetaTag::Description].IsValid());
+	tRequire(svgMetaTags[tMetaTag::Description].String == "Test SVG with Embedded XMP Metadata");
+	tRequire(svgMetaTags[tMetaTag::Copyright].IsValid());
+	tRequire(svgMetaTags[tMetaTag::Copyright].String == "Creative Commons CC0 1.0 Universal");
+	tRequire(svgMetaTags[tMetaTag::Artist].IsValid());
+	tRequire(svgMetaTags[tMetaTag::Artist].String == "AI Assistant");
+	tRequire(svgMetaTags[tMetaTag::Format].IsValid());
+	tRequire(svgMetaTags[tMetaTag::Format].String == "image/svg+xml");
+	PrintMetaDataTag(svgMetaTags, tMetaTag::Software);
+	PrintMetaDataTag(svgMetaTags, tMetaTag::DateTimeOrig);
+	PrintMetaDataTag(svgMetaTags, tMetaTag::Description);
+	PrintMetaDataTag(svgMetaTags, tMetaTag::Copyright);
+	PrintMetaDataTag(svgMetaTags, tMetaTag::Artist);
+	PrintMetaDataTag(svgMetaTags, tMetaTag::Format);
+
+	// Ghostscript_Tiger.svg carries no XMP at all; it must still load fine with an empty MetaData member.
+	tRequire(!svg.MetaData.IsValid());
+
+	// Loading a missing SVG must fail gracefully.
+	tImageSVG svgMissing;
+	tRequire(!svgMissing.Load("Does_Not_Exist.svg"));
+	tRequire(!svgMissing.IsValid());
+
+	// SVG && move-Load. The source array is consumed (cleared) on success.
+	tArray<uint8> svgMove;
+	tRequire(tSystem::tLoadFile("Ghostscript_Tiger.svg", svgMove));
+	tImageSVG imgSVGMove;
+	tRequire(imgSVGMove.Load(tStd::rVal(svgMove)));
+	tRequire(svgMove.GetNumElements() == 0);
 
 	tImageRestoreDir();
 }
@@ -3973,151 +4128,6 @@ tTestUnit(ImagePVR3)
 	// Do them again without decoding.
 	PVRLoadDecodeSave("PVRBPP4_UNORM_sRGB_RGB_T.pvr",				0,					false);
 	PVRLoadDecodeSave("PVRBPP4_UNORM_sRGB_RGBA_T.pvr",				revrow,				false);
-
-	tImageRestoreDir();
-}
-
-
-tTestUnit(ImageSVG)
-{
-	tImageSubDir("Type_SVG/");
-
-	// tImageSVG is load-only, so we verify by rasterizing the SVG and saving the result as a TGA for visual inspection.
-	tPrintf("Testing SVG Loading\n\n");
-
-	// Basic load at the SVG's native (intrinsic) size.
-	tImageSVG svg;
-	tRequire(svg.Load("Ghostscript_Tiger.svg"));
-	tRequire(svg.IsValid());
-	int width = svg.GetWidth();
-	int height = svg.GetHeight();
-	tPrintf("Loaded Ghostscript_Tiger.svg at %dx%d\n", width, height);
-	tRequire(width > 0);
-	tRequire(height > 0);
-	tRequire(svg.GetPixelFormatSrc() == tPixelFormat::R8G8B8A8);
-	tPixel4b* pixels = svg.GetPixels();
-	tRequire(pixels);
-
-	// Save the rasterized result for visual inspection.
-	tImageTGA tga(svg.StealPixels(), width, height, true);
-	tRequire(tga.IsValid());
-	tga.Save("Written_Ghostscript_Tiger.tga");
-
-	// Load with an explicit target size: DimensionMode_Width makes Dimension the target width in pixels (the SVG is 1:1 here, so this lands on 128 x 128).
-	tImageSVG::LoadParams params;
-	params.Mode	= tImageSVG::DimensionMode_Width;		// Dimension is the target width in pixels; the height follows from the aspect ratio.
-	params.Dimension = 128;
-	tImageSVG svgScaled;
-	tRequire(svgScaled.Load("Ghostscript_Tiger.svg", params));
-	tRequire(svgScaled.IsValid());
-	int scaledW = svgScaled.GetWidth();
-	int scaledH = svgScaled.GetHeight();
-	tPrintf("Loaded Ghostscript_Tiger.svg scaled to %dx%d\n", scaledW, scaledH);
-	tRequire(scaledW > 0);
-	tRequire(scaledH > 0);
-	tRequire(scaledW <= 128);
-	tRequire(scaledH <= 128);
-	tGoal(scaledW == 128 || scaledH == 128);	// Width mode targets exactly 128 wide (1:1 aspect here, so both dims come out 128).
-
-	// Save the scaled result for visual inspection.
-	tImageTGA tgaScaled(svgScaled.StealPixels(), scaledW, scaledH, true);
-	tRequire(tgaScaled.IsValid());
-	tgaScaled.Save("Written_Ghostscript_Tiger_128.tga");
-
-	// DimensionMode_Height: Dimension is the target height in pixels, with the width derived from the aspect ratio.
-	tImageSVG::LoadParams heightParams;
-	heightParams.Mode = tImageSVG::DimensionMode_Height;
-	heightParams.Dimension = 64;
-	tImageSVG svgH;
-	tRequire(svgH.Load("Ghostscript_Tiger.svg", heightParams));
-	tRequire(svgH.IsValid());
-	tRequire(svgH.GetWidth() == 64);
-	tRequire(svgH.GetHeight() == 64);
-
-	// A non-positive Dimension in Width / Height mode must fall back to the SVG's intrinsic (native) size, exactly
-	// like DimensionMode_Auto.
-	tImageSVG::LoadParams fallbackParams;
-	fallbackParams.Mode = tImageSVG::DimensionMode_Width;
-	fallbackParams.Dimension = 0;
-	tImageSVG svgFallback;
-	tRequire(svgFallback.Load("Ghostscript_Tiger.svg", fallbackParams));
-	tRequire(svgFallback.IsValid());
-	tRequire(svgFallback.GetWidth() == width);
-	tRequire(svgFallback.GetHeight() == height);
-
-	// Load with a solid background colour: transparency is flattened so every pixel must end up fully opaque.
-	tImageSVG::LoadParams bgParams;
-	bgParams.BackgroundColor = tColour4b(0, 255, 0, 255);	// Opaque green.
-	tImageSVG svgBG;
-	tRequire(svgBG.Load("Ghostscript_Tiger.svg", bgParams));
-	tRequire(svgBG.IsValid());
-	int bgW = svgBG.GetWidth();
-	int bgH = svgBG.GetHeight();
-	tPixel4b* bgPixels = svgBG.GetPixels();
-	tRequire(bgPixels);
-	tRequire(bgW > 0 && bgH > 0);
-
-	// Every pixel must now be fully opaque.
-	bool allOpaque = true;
-	for (int i = 0; i < bgW * bgH; i++)
-	{
-		if (bgPixels[i].A != 255)
-		{
-			allOpaque = false;
-			break;
-		}
-	}
-	tRequire(allOpaque);
-
-	// Save the flattened result for visual inspection.
-	tImageTGA tgaBG(svgBG.StealPixels(), bgW, bgH, true);
-	tRequire(tgaBG.IsValid());
-	tgaBG.Save("Written_Ghostscript_Tiger_GreenBG.tga");
-
-	// An SVG carrying embedded XMP metadata must populate MetaData. The x:xmpmeta element lives inside the <metadata>
-	// element, and TinyEXIF maps the XMP properties onto tags (xmp:CreatorTool -> Software, xmp:CreateDate ->
-	// DateTimeOrig, xmpRights:UsageTerms -> Copyright, dc:title -> Description, dc:creator -> Artist,
-	// dc:format -> Format). The title, creator, and usage terms are RDF-wrapped (<rdf:Alt><rdf:li>), which exercises the
-	// rdf:li fallback; asserting the concrete values proves the x:xmpmeta extraction path actually parsed data, rather
-	// than merely leaving a non-empty container.
-	tImageSVG svgMeta;
-	tRequire(svgMeta.Load("MetaData_XMP.svg"));
-	tRequire(svgMeta.IsValid());
-	tRequire(svgMeta.MetaData.IsValid());
-	tMetaData& svgMetaTags = svgMeta.MetaData;
-	tRequire(svgMetaTags[tMetaTag::Software].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Software].String == "AI Assistant Sample Generator");
-	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].IsValid());
-	tRequire(svgMetaTags[tMetaTag::DateTimeOrig].String == "2026-09-14 17:15:00");
-	tRequire(svgMetaTags[tMetaTag::Description].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Description].String == "Test SVG with Embedded XMP Metadata");
-	tRequire(svgMetaTags[tMetaTag::Copyright].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Copyright].String == "Creative Commons CC0 1.0 Universal");
-	tRequire(svgMetaTags[tMetaTag::Artist].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Artist].String == "AI Assistant");
-	tRequire(svgMetaTags[tMetaTag::Format].IsValid());
-	tRequire(svgMetaTags[tMetaTag::Format].String == "image/svg+xml");
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Software);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::DateTimeOrig);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Description);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Copyright);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Artist);
-	PrintMetaDataTag(svgMetaTags, tMetaTag::Format);
-
-	// Ghostscript_Tiger.svg carries no XMP at all; it must still load fine with an empty MetaData member.
-	tRequire(!svg.MetaData.IsValid());
-
-	// Loading a missing SVG must fail gracefully.
-	tImageSVG svgMissing;
-	tRequire(!svgMissing.Load("Does_Not_Exist.svg"));
-	tRequire(!svgMissing.IsValid());
-
-	// SVG && move-Load. The source array is consumed (cleared) on success.
-	tArray<uint8> svgMove;
-	tRequire(tSystem::tLoadFile("Ghostscript_Tiger.svg", svgMove));
-	tImageSVG imgSVGMove;
-	tRequire(imgSVGMove.Load(tStd::rVal(svgMove)));
-	tRequire(svgMove.GetNumElements() == 0);
 
 	tImageRestoreDir();
 }
