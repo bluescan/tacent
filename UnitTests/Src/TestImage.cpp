@@ -3241,8 +3241,11 @@ tTestUnit(ImageDDS)
 }
 
 
+namespace { namespace ImageKTXHelper {
+
+
 // Helper for tImageKTX (V1 and V2) unit tests.
-void KTXLoadDecodeSave(const tString& ktxfile, uint32 loadFlags = 0, bool saveAllMips = false)
+void LoadDecodeSave(const tString& ktxfile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImageKTX::LoadFlag_AutoGamma;
@@ -3287,6 +3290,7 @@ void KTXLoadDecodeSave(const tString& ktxfile, uint32 loadFlags = 0, bool saveAl
 
 	tList<tImage::tLayer> layers;
 	ktx.StealLayers(layers);
+	tString saveName;
 
 	tRequire(!(loadFlags & tImageKTX::LoadFlag_Decode) || (ktxformat == tPixelFormat::R8G8B8A8));
 	if (ktxformat != tPixelFormat::R8G8B8A8)
@@ -3302,7 +3306,8 @@ void KTXLoadDecodeSave(const tString& ktxfile, uint32 loadFlags = 0, bool saveAl
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
 				tString mipName;
-				tsPrintf(mipName, "Written_%s_Mip%02d.tga", savename.Chr(), mipNum);
+				tsPrintf(mipName, "ω%s_Mip%02d.tga", savename.Chr(), mipNum);
+				SetSaveName(mipName);
 				tga.Save(mipName);
 			}
 		}
@@ -3311,12 +3316,19 @@ void KTXLoadDecodeSave(const tString& ktxfile, uint32 loadFlags = 0, bool saveAl
 			if (tLayer* layer = layers.First())
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
-				tga.Save("Written_" + savename + ".tga");
+				SetSaveName("ω" + savename + ".tga");
+				tga.Save(saveName);
 			}
 		}
 	}
 	tPrintf("\n");
 }
+
+
+#define KTXLoadDecodeSave(ktxFile, ...) ImageKTXHelper::LoadDecodeSave(ktxFile, unitNameLocal, __VA_ARGS__)
+
+
+} }
 
 
 tTestUnit(ImageKTX1)

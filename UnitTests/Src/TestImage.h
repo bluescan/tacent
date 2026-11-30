@@ -43,8 +43,8 @@ namespace tUnitTest
 	tTestUnit(ImageHDR);
 	tTestUnit(ImageSVG);
 	tTestUnit(ImageDDS);
-	tTestUnit(ImageKTX2);
 	tTestUnit(ImageKTX1);
+	tTestUnit(ImageKTX2);
 	tTestUnit(ImageASTC);
 	tTestUnit(ImagePKM);
 	tTestUnit(ImagePVR2);
