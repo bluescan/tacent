@@ -3830,8 +3830,11 @@ tTestUnit(ImageASTC)
 }
 
 
+namespace { namespace ImagePKMHelper {
+
+
 // Helper for tImagePKM unit tests.
-void PKMLoadDecodeSave(const tString& pkmfile, uint32 loadFlags = 0)
+void LoadDecodeSave(const tString& pkmfile, const char* unitNameLocal, uint32 loadFlags = 0)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImagePKM::LoadFlag_AutoGamma;
@@ -3875,7 +3878,9 @@ void PKMLoadDecodeSave(const tString& pkmfile, uint32 loadFlags = 0)
 	if (pkmformat == tPixelFormat::R8G8B8A8)
 	{
 		tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
-		tga.Save("Written_" + savename + ".tga");
+		tString saveName;
+		SetSaveName("ω" + savename + ".tga");
+		tga.Save(saveName);
 	}
 	else
 	{
@@ -3883,7 +3888,11 @@ void PKMLoadDecodeSave(const tString& pkmfile, uint32 loadFlags = 0)
 	}
 	delete layer;
 	tPrintf("\n");
-}
+} } }
+
+
+
+#define PKMLoadDecodeSave(pkmFile, ...) ImagePKMHelper::LoadDecodeSave(pkmFile, unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImagePKM)
@@ -3911,7 +3920,8 @@ tTestUnit(ImagePKM)
 	PKMLoadDecodeSave("EACRG11S_RG.pkm",				decode | revrow | spread);
 
 	// ETC1
-	PKMLoadDecodeSave("ETC1_RGB.pkm",					decode | revrow);
+	PKMLoadDecodeSave("ETC1_RGB_V1.pkm",				decode | revrow);
+	PKMLoadDecodeSave("ETC1_RGB_V2.pkm",				decode | revrow);
 	PKMLoadDecodeSave("ETC1_RGB_1281x721.pkm",			decode | revrow);
 	PKMLoadDecodeSave("ETC1_RGB_1282x722.pkm",			decode | revrow);
 	PKMLoadDecodeSave("ETC1_RGB_1283x723.pkm",			decode | revrow);

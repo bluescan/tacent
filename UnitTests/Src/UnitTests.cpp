@@ -197,7 +197,7 @@ int main(int argc, char** argv)
 //ok	tTest(ImageDDS);
 //ok	tTest(ImageKTX1);
 //ok	tTest(ImageKTX2);
-	tTest(ImageASTC);
+//ok	tTest(ImageASTC);
 	tTest(ImagePKM);
 	tTest(ImagePVR2);
 	tTest(ImagePVR3);
@@ -293,8 +293,8 @@ int main(int argc, char** argv)
 //ok	tTest(ImageDDS);
 //ok	tTest(ImageKTX1);
 //ok	tTest(ImageKTX2);
-	tTest(ImageASTC);
-	// tTest(ImagePKM);
+//ok	tTest(ImageASTC);
+	tTest(ImagePKM);
 	// tTest(ImagePVR2);
 	// tTest(ImagePVR3);
 
