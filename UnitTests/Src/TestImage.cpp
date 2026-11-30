@@ -794,6 +794,9 @@ tTestUnit(ImageQuantize)
 }
 
 
+namespace { namespace ImagePaletteHelper {
+
+
 void PalettizeImage(int w, int h, tPixel4b* pixels, tPixelFormat fmt, tImage::tQuantize::Method method, const char* unitNameLocal)
 {
 	bool ok;
@@ -813,7 +816,7 @@ void PalettizeImage(int w, int h, tPixel4b* pixels, tPixelFormat fmt, tImage::tQ
 	SetSaveName(saveName.Chr());
 	dstimg.Save(saveName);								// And save it out.
 	tRequire(tSystem::tFileExists(saveName));
-}
+} } }
 
 
 tTestUnit(ImagePalette)
@@ -823,6 +826,7 @@ tTestUnit(ImagePalette)
 	tImageTGA tga;
 	int w = 0; int h = 0;
 	tPixel4b* pixels = nullptr;
+	using namespace ImagePaletteHelper;
 	
 	// We'll start by loading a test image with only 4 colours and text quantization.
 	// It should always find an exact match for 2-bit palette formats and higher.
@@ -868,7 +872,10 @@ tTestUnit(ImagePalette)
 }
 
 
-static void PrintMetaDataTag(const tMetaData& metaData, tMetaTag tag)
+namespace { namespace ImageMetaDataHelper {
+
+
+void PrintMetaDataTag(const tMetaData& metaData, tMetaTag tag)
 {
 	tString tagName = tGetMetaTagName(tag);
 	tString tagDesc = tGetMetaTagDesc(tag);
@@ -902,7 +909,7 @@ static void PrintMetaDataTag(const tMetaData& metaData, tMetaTag tag)
 		tPrintf("PrettyValue      [%s]\n", value.Chr());
 
 	tPrintf("\n");
-}
+} } }
 
 
 tTestUnit(ImageMetaData)
@@ -914,6 +921,8 @@ tTestUnit(ImageMetaData)
 	tImageJPG jpgWithMeta("AerialParking_EXIF_XMP.jpg");
 	tRequire(jpgWithMeta.MetaData.IsValid());
 	tMetaData& metaData = jpgWithMeta.MetaData;
+	using namespace ImageMetaDataHelper;
+
 	PrintMetaDataTag(metaData, tMetaTag::Make);
 	PrintMetaDataTag(metaData, tMetaTag::Model);
 	PrintMetaDataTag(metaData, tMetaTag::SerialNumber);
@@ -1919,10 +1928,7 @@ void LoadTIFSaveAsTGA(const tString& tifFile, const char* unitNameLocal, tString
 		tga.Save(saveName);
 		tRequire(tSystem::tFileExists(saveName));
 	}
-}
-
-
-} }
+} } }
 
 
 tTestUnit(ImageTIFF)
@@ -2922,6 +2928,7 @@ tTestUnit(ImageSVG)
 	tRequire(metaData[tMetaTag::Format].IsValid());
 	tRequire(metaData[tMetaTag::Format].String == "image/svg+xml");
 
+	using namespace ImageMetaDataHelper;
 	PrintMetaDataTag(metaData, tMetaTag::Software);
 	PrintMetaDataTag(metaData, tMetaTag::DateTimeOrig);
 	PrintMetaDataTag(metaData, tMetaTag::Description);
@@ -3024,13 +3031,10 @@ void LoadDecodeSave(const tString& ddsfile, const char* unitNameLocal, uint32 lo
 		}
 	}
 	tPrintf("\n");
-}
+} } }
 
 
 #define DDSLoadDecodeSave(ddsFile, ...) ImageDDSHelper::LoadDecodeSave(ddsFile, unitNameLocal, __VA_ARGS__)
-
-
-} }
 
 
 tTestUnit(ImageDDS)
@@ -3322,13 +3326,10 @@ void LoadDecodeSave(const tString& ktxfile, const char* unitNameLocal, uint32 lo
 		}
 	}
 	tPrintf("\n");
-}
+} } }
 
 
 #define KTXLoadDecodeSave(ktxFile, ...) ImageKTXHelper::LoadDecodeSave(ktxFile, unitNameLocal, __VA_ARGS__)
-
-
-} }
 
 
 tTestUnit(ImageKTX1)
@@ -3676,8 +3677,11 @@ tTestUnit(ImageKTX2)
 }
 
 
+namespace { namespace ImageASTCHelper {
+
+
 // Helper for tImageASTC unit tests.
-void ASTCLoadDecodeSave(const tString& astcfile, const tImageASTC::LoadParams& params)
+void LoadDecodeSave(const tString& astcfile, const char* unitNameLocal, const tImageASTC::LoadParams& params)
 {
 	uint32 loadFlags = params.Flags;
 	tString basename = tSystem::tGetFileBaseName(astcfile);
@@ -3718,7 +3722,9 @@ void ASTCLoadDecodeSave(const tString& astcfile, const tImageASTC::LoadParams& p
 	if (astcformat == tPixelFormat::R8G8B8A8)
 	{
 		tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
-		tga.Save("Written_" + savename + ".tga");
+		tString saveName;
+		SetSaveName("ω" + savename + ".tga");
+		tga.Save(saveName);
 	}
 	else
 	{
@@ -3726,7 +3732,10 @@ void ASTCLoadDecodeSave(const tString& astcfile, const tImageASTC::LoadParams& p
 	}
 	delete layer;
 	tPrintf("\n");
-}
+} } }
+
+
+#define ASTCLoadDecodeSave(astcFile, ...) ImageASTCHelper::LoadDecodeSave(astcFile, unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImageASTC)
