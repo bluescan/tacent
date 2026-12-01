@@ -3948,8 +3948,11 @@ tTestUnit(ImagePKM)
 }
 
 
-// Helper for tImagePVR unit tests.
-void PVRLoadDecodeSave(const tString& pvrFile, uint32 loadFlags = 0, bool saveAllMips = false)
+namespace { namespace ImagePVRHelper {
+
+
+// Helper for ImagePVR1 and ImagePVR2 unit tests.
+void LoadDecodeSave(const tString& pvrFile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImagePKM::LoadFlag_AutoGamma;
@@ -4015,7 +4018,7 @@ void PVRLoadDecodeSave(const tString& pvrFile, uint32 loadFlags = 0, bool saveAl
 	}
 	else
 	{
-		// We use a capital Greek "D" Delta for Generated Files : Δ
+		tString saveName;
 		if (saveAllMips)
 		{
 			int mipNum = 0;
@@ -4023,8 +4026,9 @@ void PVRLoadDecodeSave(const tString& pvrFile, uint32 loadFlags = 0, bool saveAl
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
 				tString mipName;
-				tsPrintf(mipName, "Δ%s_Mip%02d.tga", savename.Chr(), mipNum);
-				tga.Save(mipName);
+				tsPrintf(mipName, "ω%s_Mip%02d.tga", savename.Chr(), mipNum);
+				SetSaveName(mipName);
+				tga.Save(saveName);
 			}
 		}
 		else
@@ -4032,12 +4036,16 @@ void PVRLoadDecodeSave(const tString& pvrFile, uint32 loadFlags = 0, bool saveAl
 			if (tLayer* layer = layers.First())
 			{
 				tImageTGA tga((tPixel4b*)layer->Data, layer->Width, layer->Height);
-				tga.Save("Δ" + savename + ".tga");
+				SetSaveName("ω" + savename + ".tga");
+				tga.Save(saveName);
 			}
 		}
 	}
 	tPrintf("\n");
-}
+} } }
+
+
+#define PVRLoadDecodeSave(pvrFile, ...) ImagePVRHelper::LoadDecodeSave(pvrFile, unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImagePVR2)

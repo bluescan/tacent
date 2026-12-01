@@ -198,7 +198,7 @@ int main(int argc, char** argv)
 //ok	tTest(ImageKTX1);
 //ok	tTest(ImageKTX2);
 //ok	tTest(ImageASTC);
-	tTest(ImagePKM);
+//ok	tTest(ImagePKM);
 	tTest(ImagePVR2);
 	tTest(ImagePVR3);
 
@@ -294,9 +294,9 @@ int main(int argc, char** argv)
 //ok	tTest(ImageKTX1);
 //ok	tTest(ImageKTX2);
 //ok	tTest(ImageASTC);
-	tTest(ImagePKM);
-	// tTest(ImagePVR2);
-	// tTest(ImagePVR3);
+//ok	tTest(ImagePKM);
+	tTest(ImagePVR2);
+	tTest(ImagePVR3);
 
 	// Input tests.
 	// tTest(GamepadJoysticks);
