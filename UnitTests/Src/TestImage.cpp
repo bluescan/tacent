@@ -2959,7 +2959,7 @@ tTestUnit(ImageSVG)
 namespace { namespace ImageDDSHelper {
 
 
-void LoadDecodeSave(const tString& ddsfile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
+void LoadDecodeSave(const char* unitNameLocal, const tString& ddsfile, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	tString basename = tSystem::tGetFileBaseName(ddsfile);
 	tString savename = basename + "_";
@@ -3034,7 +3034,7 @@ void LoadDecodeSave(const tString& ddsfile, const char* unitNameLocal, uint32 lo
 } } }
 
 
-#define DDSLoadDecodeSave(ddsFile, ...) ImageDDSHelper::LoadDecodeSave(ddsFile, unitNameLocal, __VA_ARGS__)
+#define DDSLoadDecodeSave(...) ImageDDSHelper::LoadDecodeSave(unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImageDDS)
@@ -3249,7 +3249,7 @@ namespace { namespace ImageKTXHelper {
 
 
 // Helper for tImageKTX (V1 and V2) unit tests.
-void LoadDecodeSave(const tString& ktxfile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
+void LoadDecodeSave(const char* unitNameLocal, const tString& ktxfile, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImageKTX::LoadFlag_AutoGamma;
@@ -3329,7 +3329,7 @@ void LoadDecodeSave(const tString& ktxfile, const char* unitNameLocal, uint32 lo
 } } }
 
 
-#define KTXLoadDecodeSave(ktxFile, ...) ImageKTXHelper::LoadDecodeSave(ktxFile, unitNameLocal, __VA_ARGS__)
+#define KTXLoadDecodeSave(...) ImageKTXHelper::LoadDecodeSave(unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImageKTX1)
@@ -3681,7 +3681,7 @@ namespace { namespace ImageASTCHelper {
 
 
 // Helper for tImageASTC unit tests.
-void LoadDecodeSave(const tString& astcfile, const char* unitNameLocal, const tImageASTC::LoadParams& params)
+void LoadDecodeSave(const char* unitNameLocal, const tString& astcfile, const tImageASTC::LoadParams& params)
 {
 	uint32 loadFlags = params.Flags;
 	tString basename = tSystem::tGetFileBaseName(astcfile);
@@ -3735,7 +3735,7 @@ void LoadDecodeSave(const tString& astcfile, const char* unitNameLocal, const tI
 } } }
 
 
-#define ASTCLoadDecodeSave(astcFile, ...) ImageASTCHelper::LoadDecodeSave(astcFile, unitNameLocal, __VA_ARGS__)
+#define ASTCLoadDecodeSave(...) ImageASTCHelper::LoadDecodeSave(unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImageASTC)
@@ -3834,7 +3834,7 @@ namespace { namespace ImagePKMHelper {
 
 
 // Helper for tImagePKM unit tests.
-void LoadDecodeSave(const tString& pkmfile, const char* unitNameLocal, uint32 loadFlags = 0)
+void LoadDecodeSave(const char* unitNameLocal, const tString& pkmfile, uint32 loadFlags = 0)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImagePKM::LoadFlag_AutoGamma;
@@ -3892,7 +3892,7 @@ void LoadDecodeSave(const tString& pkmfile, const char* unitNameLocal, uint32 lo
 
 
 
-#define PKMLoadDecodeSave(pkmFile, ...) ImagePKMHelper::LoadDecodeSave(pkmFile, unitNameLocal, __VA_ARGS__)
+#define PKMLoadDecodeSave(...) ImagePKMHelper::LoadDecodeSave(unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImagePKM)
@@ -3952,7 +3952,7 @@ namespace { namespace ImagePVRHelper {
 
 
 // Helper for ImagePVR1 and ImagePVR2 unit tests.
-void LoadDecodeSave(const tString& pvrFile, const char* unitNameLocal, uint32 loadFlags = 0, bool saveAllMips = false)
+void LoadDecodeSave(const char* unitNameLocal, const tString& pvrFile, uint32 loadFlags = 0, bool saveAllMips = false)
 {
 	// We're just going to turn on auto-gamma-compression for all files.
 	loadFlags |= tImagePKM::LoadFlag_AutoGamma;
@@ -4045,7 +4045,7 @@ void LoadDecodeSave(const tString& pvrFile, const char* unitNameLocal, uint32 lo
 } } }
 
 
-#define PVRLoadDecodeSave(pvrFile, ...) ImagePVRHelper::LoadDecodeSave(pvrFile, unitNameLocal, __VA_ARGS__)
+#define PVRLoadDecodeSave(...) ImagePVRHelper::LoadDecodeSave(unitNameLocal, __VA_ARGS__)
 
 
 tTestUnit(ImagePVR2)
