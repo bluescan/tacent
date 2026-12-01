@@ -2,7 +2,7 @@
 //
 // Input module tests.
 //
-// Copyright (c) 2025 Tristan Grimmer.
+// Copyright (c) 2025, 2026 Tristan Grimmer.
 // Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
 // granted, provided that the above copyright notice and this permission notice appear in all copies.
 //
@@ -27,7 +27,7 @@ tTestUnit(GamepadJoysticks)
 	tPrintf("LEFT TRIGGER: %s\n", controllerSystem.GetGetpad(tInput::tGamepadID::GP0).LTrigger.Name.Chr());
 
 	// Keep controllerSystem alive for a while.
-	std::this_thread::sleep_for(std::chrono::seconds(30));
+	std::this_thread::sleep_for(std::chrono::seconds(10));
 	tRequire(true);
 }
 

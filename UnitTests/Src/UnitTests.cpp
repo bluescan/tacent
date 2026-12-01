@@ -114,91 +114,94 @@ int main(int argc, char** argv)
 
 	#if !defined(UNIT_TEST_ONLY_SPECIFIC_TESTS)
 
+	//
+	// If UNIT_TEST_ONLY_SPECIFIC_TESTS is not defined, run all tests.
+	//
 	// Foundation tests.
-//ok	tTest(Types);
-//ok	tTest(Array);
-//ok	tTest(List);
-//ok	tTest(ListExtra);
-//ok	tTest(ListSort);
-//ok	tTest(Map);
-//ok	tTest(Promise);
-//ok	tTest(Sort);
-//ok	tTest(BitArray);
-//ok	tTest(BitField);
-//ok	tTest(FixInt);
-//ok	tTest(String);
-//ok	tTest(RingBuffer);
-//ok	tTest(PriorityQueue);
-//ok	tTest(MemoryPool);
-//ok	tTest(Hash);
-//ok	tTest(Unicode);
-//ok	tTest(Name);
-//ok	tTest(SmallFloat);
+	tTest(Types);
+	tTest(Array);
+	tTest(List);
+	tTest(ListExtra);
+	tTest(ListSort);
+	tTest(Map);
+	tTest(Promise);
+	tTest(Sort);
+	tTest(BitArray);
+	tTest(BitField);
+	tTest(FixInt);
+	tTest(String);
+	tTest(RingBuffer);
+	tTest(PriorityQueue);
+	tTest(MemoryPool);
+	tTest(Hash);
+	tTest(Unicode);
+	tTest(Name);
+	tTest(SmallFloat);
 
 	// Math tests.
-//ok	tTest(Fundamentals);
-//ok	tTest(Interval);
-//ok	tTest(Spline);
-//ok	tTest(Random);
-//ok	tTest(Matrix);
-//ok	tTest(Quaternion);
-//ok	tTest(Geometry);
-//ok	tTest(Colour);
-//ok	tTest(Filter);
+	tTest(Fundamentals);
+	tTest(Interval);
+	tTest(Spline);
+	tTest(Random);
+	tTest(Matrix);
+	tTest(Quaternion);
+	tTest(Geometry);
+	tTest(Colour);
+	tTest(Filter);
 
 	// System tests.
-//ok	tTest(CmdLine);
-//ok	tTest(Task);
-//ok	tTest(Print);
-//ok	tTest(Regex);
-//ok	tTest(Script);
-//ok	tTest(Chunk);
-//ok 	tTest(CSV);
-//ok	tTest(FileTypes);
-//ok	tTest(Directories);
-//ok	tTest(File);
-//ok	tTest(FindRec);
-//ok	tTest(Network);
-//ok	tTest(Time);
-//ok	tTest(Machine);
+	tTest(CmdLine);
+	tTest(Task);
+	tTest(Print);
+	tTest(Regex);
+	tTest(Script);
+	tTest(Chunk);
+ 	tTest(CSV);
+	tTest(FileTypes);
+	tTest(Directories);
+	tTest(File);
+	tTest(FindRec);
+	tTest(Network);
+	tTest(Time);
+	tTest(Machine);
 
 	// Pipeline tests.
 	#ifdef PLATFORM_WINDOWS
-	//ok	tTest(Process);
-	//ok	tTest(Rule);
+	tTest(Process);
+	tTest(Rule);
 	#endif
 
 	// Image tests.
 	#if !defined(ARCHITECTURE_ARM32) && !defined(ARCHITECTURE_ARM64)
-//ok	tTest(ImageLoad);
-//ok	tTest(ImageSave);
-//ok	tTest(ImageTexture);
-//ok	tTest(ImagePicture);
-//ok	tTest(ImageQuantize);
-//ok	tTest(ImagePalette);
-//ok	tTest(ImageMetaData);
-//ok	tTest(ImageLosslessTransform);
-//ok	tTest(ImageRotation);
-//ok	tTest(ImageCrop);
-//ok	tTest(ImageCopyRegion);
-//ok	tTest(ImageAdjustment);
-//ok	tTest(ImageDetection);
-//ok	tTest(ImageMipmap);
-//ok	tTest(ImageFilter);
-//ok	tTest(ImageMultiFrame);
-//ok	tTest(ImageGradient);
-//ok	tTest(ImageTIFF);
-//ok	tTest(ImagePNG);
-//ok	tTest(ImageAVIF);
-//ok	tTest(ImageHEIC);
-//ok	tTest(ImageJXL);
-//ok	tTest(ImageHDR);
-//ok	tTest(ImageSVG);
-//ok	tTest(ImageDDS);
-//ok	tTest(ImageKTX1);
-//ok	tTest(ImageKTX2);
-//ok	tTest(ImageASTC);
-//ok	tTest(ImagePKM);
+	tTest(ImageLoad);
+	tTest(ImageSave);
+	tTest(ImageTexture);
+	tTest(ImagePicture);
+	tTest(ImageQuantize);
+	tTest(ImagePalette);
+	tTest(ImageMetaData);
+	tTest(ImageLosslessTransform);
+	tTest(ImageRotation);
+	tTest(ImageCrop);
+	tTest(ImageCopyRegion);
+	tTest(ImageAdjustment);
+	tTest(ImageDetection);
+	tTest(ImageMipmap);
+	tTest(ImageFilter);
+	tTest(ImageMultiFrame);
+	tTest(ImageGradient);
+	tTest(ImageTIFF);
+	tTest(ImagePNG);
+	tTest(ImageAVIF);
+	tTest(ImageHEIC);
+	tTest(ImageJXL);
+	tTest(ImageHDR);
+	tTest(ImageSVG);
+	tTest(ImageDDS);
+	tTest(ImageKTX1);
+	tTest(ImageKTX2);
+	tTest(ImageASTC);
+	tTest(ImagePKM);
 	tTest(ImagePVR2);
 	tTest(ImagePVR3);
 
@@ -209,98 +212,100 @@ int main(int argc, char** argv)
 
 	#else
 
+	//
 	// If UNIT_TEST_ONLY_SPECIFIC_TESTS is defined, these are the tests.
+	//
 	// Foundation tests.
-//ok	tTest(Types);
-//ok	tTest(Array);
-//ok	tTest(List);
-//ok	tTest(ListExtra);
-//ok	tTest(ListSort);
-//ok	tTest(Map);
-//ok	tTest(Promise);
-//ok	tTest(Sort);
-//ok	tTest(BitArray);
-//ok	tTest(BitField);
-//ok	tTest(FixInt);
-//ok	tTest(String);
-//ok	tTest(RingBuffer);
-//ok	tTest(PriorityQueue);
-//ok	tTest(MemoryPool);
-//ok	tTest(Hash);
-//ok	tTest(Unicode);
-//ok	tTest(Name);
-//ok	tTest(SmallFloat);
+	// tTest(Types);
+	// tTest(Array);
+	// tTest(List);
+	// tTest(ListExtra);
+	// tTest(ListSort);
+	// tTest(Map);
+	// tTest(Promise);
+	// tTest(Sort);
+	// tTest(BitArray);
+	// tTest(BitField);
+	// tTest(FixInt);
+	// tTest(String);
+	// tTest(RingBuffer);
+	// tTest(PriorityQueue);
+	// tTest(MemoryPool);
+	// tTest(Hash);
+	// tTest(Unicode);
+	// tTest(Name);
+	// tTest(SmallFloat);
 
 	// Math tests.
-//ok	tTest(Fundamentals);
-//ok	tTest(Interval);
-//ok	tTest(Spline);
-//ok	tTest(Random);
-//ok	tTest(Matrix);
-//ok	tTest(Quaternion);
-//ok	tTest(Geometry);
-//ok	tTest(Colour);
-//ok	tTest(Filter);
+	// tTest(Fundamentals);
+	// tTest(Interval);
+	// tTest(Spline);
+	// tTest(Random);
+	// tTest(Matrix);
+	// tTest(Quaternion);
+	// tTest(Geometry);
+	// tTest(Colour);
+	// tTest(Filter);
 
 	// System tests.
-//ok	tTest(CmdLine);
-//ok	tTest(Task);
-//ok	tTest(Print);
-//ok	tTest(Regex);
-//ok	tTest(Script);
-//ok	tTest(Chunk);
-//ok	tTest(CSV);
-//ok	tTest(FileTypes);
-//ok	tTest(Directories);
-//ok	tTest(File);
-//ok	tTest(FindRec);
-//ok	tTest(Network);
-//ok	tTest(Time);
-//ok	tTest(Machine);
+	// tTest(CmdLine);
+	// tTest(Task);
+	// tTest(Print);
+	// tTest(Regex);
+	// tTest(Script);
+	// tTest(Chunk);
+	// tTest(CSV);
+	// tTest(FileTypes);
+	// tTest(Directories);
+	// tTest(File);
+	// tTest(FindRec);
+	// tTest(Network);
+	// tTest(Time);
+	// tTest(Machine);
 
 	// Pipeline tests.
 	#ifdef PLATFORM_WINDOWS
-		//ok	tTest(Process);
-		//ok	tTest(Rule);
+	// tTest(Process);
+	// tTest(Rule);
 	#endif
 
 	// Image tests.
 	#if !defined(ARCHITECTURE_ARM32) && !defined(ARCHITECTURE_ARM64)
-//ok	tTest(ImageLoad);
-//ok	tTest(ImageSave);
-//ok	tTest(ImageTexture);
-//ok	tTest(ImagePicture);
-//ok	tTest(ImageQuantize);
-//ok	tTest(ImagePalette);
-//ok	tTest(ImageMetaData);
-//ok	tTest(ImageLosslessTransform);
-//ok	tTest(ImageRotation);
-//ok	tTest(ImageCrop);
-//ok	tTest(ImageCopyRegion);
-//ok	tTest(ImageAdjustment);
-//ok	tTest(ImageDetection);
-//ok	tTest(ImageMipmap);
-//ok	tTest(ImageFilter);
-//ok	tTest(ImageMultiFrame);
-//ok	tTest(ImageGradient);
-//ok	tTest(ImageTIFF)
-//ok	tTest(ImagePNG);
-//ok	tTest(ImageAVIF);
-//ok	tTest(ImageHEIC);
-//ok	tTest(ImageJXL);
-//ok	tTest(ImageHDR);
-//ok	tTest(ImageSVG);
-//ok	tTest(ImageDDS);
-//ok	tTest(ImageKTX1);
-//ok	tTest(ImageKTX2);
-//ok	tTest(ImageASTC);
-//ok	tTest(ImagePKM);
-	tTest(ImagePVR2);
-	tTest(ImagePVR3);
+	// tTest(ImageLoad);
+	// tTest(ImageSave);
+	// tTest(ImageTexture);
+	// tTest(ImagePicture);
+	// tTest(ImageQuantize);
+	// tTest(ImagePalette);
+	// tTest(ImageMetaData);
+	// tTest(ImageLosslessTransform);
+	// tTest(ImageRotation);
+	// tTest(ImageCrop);
+	// tTest(ImageCopyRegion);
+	// tTest(ImageAdjustment);
+	// tTest(ImageDetection);
+	// tTest(ImageMipmap);
+	// tTest(ImageFilter);
+	// tTest(ImageMultiFrame);
+	// tTest(ImageGradient);
+	// tTest(ImageTIFF)
+	// tTest(ImagePNG);
+	// tTest(ImageAVIF);
+	// tTest(ImageHEIC);
+	// tTest(ImageJXL);
+	// tTest(ImageHDR);
+	// tTest(ImageSVG);
+	// tTest(ImageDDS);
+	// tTest(ImageKTX1);
+	// tTest(ImageKTX2);
+	// tTest(ImageASTC);
+	// tTest(ImagePKM);
+	// tTest(ImagePVR2);
+	// tTest(ImagePVR3);
 
 	// Input tests.
-	// tTest(GamepadJoysticks);
-	// tTest(GamepadButtons);
+	tTest(GamepadJoysticks);
+	tTest(GamepadButtons);
 	#endif
 
 	#endif
