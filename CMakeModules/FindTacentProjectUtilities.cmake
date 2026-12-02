@@ -90,6 +90,7 @@ function(tacent_target_compile_features PROJNAME)
 		${PROJNAME}
 		PRIVATE
 			cxx_std_20
+			c_std_17	# C standard for the C sources (gifenc.c, spng.c). C17 is the highest standard all of MSVC/GCC/Clang accept (MSVC has no /std:c23 yet), so this is the portable ceiling.
 			)
 endfunction(tacent_target_compile_features)
 
