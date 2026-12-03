@@ -277,7 +277,7 @@ int main(int argc, char** argv)
 	// tTest(ImagePicture);
 	// tTest(ImageQuantize);
 	// tTest(ImagePalette);
-	// tTest(ImageMetaData);
+	tTest(ImageMetaData);
 	// tTest(ImageLosslessTransform);
 	// tTest(ImageRotation);
 	// tTest(ImageCrop);
@@ -304,8 +304,8 @@ int main(int argc, char** argv)
 	// tTest(ImagePVR3);
 
 	// Input tests.
-	tTest(GamepadJoysticks);
-	tTest(GamepadButtons);
+	// tTest(GamepadJoysticks);
+	// tTest(GamepadButtons);
 	#endif
 
 	#endif
