@@ -8,6 +8,9 @@ build*/
 # This Data folder is fetched from the tacentfixtures repository at configure time.
 /Data/
 
+# Local sparse-clone cache used by CMakeModules/FetchContent_Sparse.cmake.
+.fetch-sparse-cache/
+
 # Filenames everywhere.
 compile_flags.txt
 .vscode/settings.json
