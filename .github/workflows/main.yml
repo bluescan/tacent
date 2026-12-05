@@ -27,10 +27,10 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
     # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
 
     # msvc-dev-cmd needed so old gnu compiler not used. Want latest msvc on windows.
-    - uses: ilammy/msvc-dev-cmd@v1
+	- uses: TheMrMilchmann/setup-msvc-dev@v4
     - name: Build using CMake Ninja MSVC
       run: |
         echo '*** Configuring CMake ***'
@@ -55,7 +55,7 @@ jobs:
         echo '*** Done Running Unit Tests ***'
 
     - name: Unit Test Results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: unit_test_results_windows_CM_VS_VC
         path: Windows_TestResults.txt
@@ -64,7 +64,7 @@ jobs:
   Ubuntu_CM_NI_CL:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Build Using CMake Ninja Clang
       run: |
         echo '*** Configuring CMake ***'
@@ -87,7 +87,7 @@ jobs:
         echo '*** Done Running Unit Tests ***'
 
     - name: Unit Test Results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: unit_test_results_ubuntu_CM_NI_CL
         path: Ubuntu_TestResults.txt
