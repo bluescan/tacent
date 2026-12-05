@@ -30,7 +30,7 @@ jobs:
     - uses: actions/checkout@v6
 
     # msvc-dev-cmd needed so old gnu compiler not used. Want latest msvc on windows.
-	- uses: TheMrMilchmann/setup-msvc-dev@v4
+    - uses: TheMrMilchmann/setup-msvc-dev@v4
     - name: Build using CMake Ninja MSVC
       run: |
         echo '*** Configuring CMake ***'
