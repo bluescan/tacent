@@ -51,7 +51,8 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 	FetchContent_Sparse_Declare(
 		tacentfixtures
 		GIT_REPOSITORY https://github.com/bluescan/tacentfixtures.git
-		GIT_TAG master
+		# GIT_TAG master
+		GIT_TAG 0f809e212457a66fc831c10b5439ebf8bb9f2a3d
 		GIT_SPARSE_CHECKOUT Chunk CSV FileSystem Images Script UTF README.md
 		SOURCE_DIR ${CMAKE_SOURCE_DIR}/Data
 	)
