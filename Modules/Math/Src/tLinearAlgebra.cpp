@@ -4,7 +4,7 @@
 // cross/dot products, inversion functions, projections, normalization etc. These POD types are used as superclasses
 // for the more object-oriented and complete derived types. eg. tVector3 derives from the POD type tVec2 found here.
 //
-// Copyright (c) 2004-2006, 2015, 2017, 2023, 2025 Tristan Grimmer.
+// Copyright (c) 2004-2006, 2015, 2017, 2023, 2025, 2026 Tristan Grimmer.
 // Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
 // granted, provided that the above copyright notice and this permission notice appear in all copies.
 //
@@ -30,11 +30,11 @@ static const char* tComponenetNames[] =
 	"A12",	"A22",	"A32",	"A42",
 	"A13",	"A23",	"A33",	"A43",
 	"A14",	"A24",	"A34",	"A44",
-	"0",	"1",	"*"
+	"0",	"1",	"*",
+	"1-R",	"1-G",	"1-B",	"1-A"
 };
 tStaticAssert(tNumElements(tComponenetNames) == int(tComp::NumComps));
-const char* tGetComponentName(tComp comp) { return (comp != tComp::Invalid) ? tComponenetNames[int(comp)] : nullptr; }
-
+const char* tGetComponentName(tComp comp)			{ return (comp != tComp::Invalid) ? tComponenetNames[int(comp)] : nullptr; }
 
 const tMath::tVector2 tMath::tVector2::zero			= { 0.0f, 0.0f };
 const tMath::tVector2 tMath::tVector2::i			= { 1.0f, 0.0f };

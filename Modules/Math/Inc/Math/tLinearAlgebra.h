@@ -4,7 +4,7 @@
 // cross/dot products, inversion functions, projections, normalization etc. These POD types are used as superclasses
 // for the more object-oriented and complete derived types. eg. tVector3 derives from the POD type tVec2 found here.
 //
-// Copyright (c) 2004-2006, 2015, 2017, 2019, 2022, 2023, 2025 Tristan Grimmer.
+// Copyright (c) 2004-2006, 2015, 2017, 2019, 2022, 2023, 2025, 2026 Tristan Grimmer.
 // Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
 // granted, provided that the above copyright notice and this permission notice appear in all copies.
 //
@@ -20,24 +20,33 @@
 #include <Foundation/tFundamentals.h>
 
 
-// The tComp enum is to be used for specifying both colour channels (RGBA) and vector components (XYZW).
-// The first valid component is required to have value 0 so these enumerants can be used for bit shifts.
+// The tComp enum is to be used for specifying both colour channels (RGBA), vector components (XYZW), and up to 4x4
+// matrix components using the Arow,col 1-based convention. The first valid component is required to have value 0 as
+// these enumerants are used for bit shifts.
 enum class tComp
 {
+	// Vector and colour.
 	R,	G,	B,	A,
 	X=R,Y=G,Z=B,W=A,
+
+	// Matrix.
 	A11,A21,A31,A41,
 	A12,A22,A32,A42,
 	A13,A23,A33,A43,
 	A14,A24,A34,A44,
-	Zero, Full, Auto,
-	NumComps, Invalid = NumComps
+
+	// Special.
+	Zero,One,Full=One,Auto,
+	OmR,OmG,OmB,OmA,				// One minus.
+
+	NumComps, Invalid=NumComps
 };
 
 
-inline bool tIsColourComponent(tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::R)) && (c <= int(tComp::A))); }
-inline bool tIsVectorComponent(tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::X)) && (c <= int(tComp::W))); }
-inline bool tIsMatrixComponent(tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::A11)) && (c <= int(tComp::A44))); }
+inline bool tIsColourComponent (tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::R)) && (c <= int(tComp::A))); }
+inline bool tIsVectorComponent (tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::X)) && (c <= int(tComp::W))); }
+inline bool tIsMatrixComponent (tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::A11)) && (c <= int(tComp::A44))); }
+inline bool tIsSpecialComponent(tComp comp)																				{ int c = int(comp); return ((c >= int(tComp::Zero)) && (c <= int(tComp::OmA))); }
 const char* tGetComponentName(tComp);
 
 
